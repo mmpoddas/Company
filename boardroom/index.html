@@ -360,6 +360,7 @@
       </label>
       <div class="test-msg" id="end-progress"></div>
       <div class="dlg-actions">
+        <button type="button" id="end-save-local-btn" class="btn-ghost" hidden>Save Locally (No AI)</button>
         <button type="button" id="end-later-btn" class="btn-ghost">Cancel</button>
         <button type="button" id="end-confirm-btn" class="btn-go">End, Remember & Dispatch Bots</button>
       </div>
@@ -652,7 +653,14 @@
         const raw = await Store.callAI(
           buildTeamSystemPrompt(state),
           `Current Meeting #${state.activeMeeting.number} transcript:\n${recent}\n\nRespond to the Owner's latest message above.`,
-          { json: true, temperature: 0.7 }
+          {
+            json: true,
+            temperature: 0.7,
+            onStatus: (msg) => {
+              $('status-text').textContent = msg;
+              $('cc-text').textContent = msg;
+            }
+          }
         );
         const parsed = Store.extractJson(raw);
         const valid = new Set(['pm', 'researcher', 'designer', 'developer', 'qa']);
@@ -682,46 +690,82 @@
       }
       $('end-progress').textContent = '';
       $('end-confirm-btn').disabled = false;
+      $('end-save-local-btn').hidden = true;
       $('end-dialog').showModal();
     }
     $('end-work-btn').addEventListener('click', openEndDialog);
     $('end-cancel-btn').addEventListener('click', () => $('end-dialog').close());
     $('end-later-btn').addEventListener('click', () => $('end-dialog').close());
 
+    $('end-save-local-btn').addEventListener('click', () => {
+      try {
+        const res = Store.saveMeetingWithoutAI();
+        syncHeaderAndMeta();
+        renderTranscript();
+        renderGrid();
+        $('end-dialog').close();
+        $('result-banner').hidden = false;
+        $('result-text').textContent = `✓ Meeting #${res.meeting.number} safely saved locally (AI busy fallback) — transcript & notes preserved in Dashboard!`;
+      } catch (e) {
+        $('end-progress').style.color = '#fca5a5';
+        $('end-progress').textContent = `✕ ${e.message}`;
+      }
+    });
+
     $('end-confirm-btn').addEventListener('click', async () => {
       stopAllSpeech();
       const autoRun = $('auto-run-check').checked;
       $('end-confirm-btn').disabled = true;
+      $('end-save-local-btn').hidden = true;
       $('end-progress').style.color = 'var(--muted)';
       $('end-progress').textContent = '⏳ Step 1/2: Saving meeting summary, long-term memory & creating Dashboard tasks...';
 
+      let savedMeeting = null;
       try {
-        const res = await Store.endMeetingAndSync();
+        savedMeeting = await Store.endMeetingAndSync({
+          onStatus: (msg) => {
+            $('end-progress').textContent = msg;
+          }
+        });
         syncHeaderAndMeta();
         renderTranscript();
         renderGrid();
-
-        let completed = 0;
-        if (autoRun && res.createdTasks.length) {
-          for (let i = 0; i < res.createdTasks.length; i++) {
-            const t = res.createdTasks[i];
-            $('end-progress').textContent = `⚙ Step 2/2: Bot working on ${t.id} (${i + 1}/${res.createdTasks.length}) — "${t.title}"...`;
-            await Store.executeTask(t.id);
-            completed++;
-            renderGrid();
-          }
-        }
-
-        $('end-dialog').close();
-        $('result-banner').hidden = false;
-        $('result-text').textContent = `✅ Meeting #${res.meeting.number} saved! Memory +${res.addedMemories.length} | Tasks +${res.createdTasks.length}${autoRun ? ` | Deliverables Completed: ${completed}` : ''}`;
-        $('cc-who').textContent = 'නිමාලි (PM) • Synced to Dashboard';
-        $('cc-text').textContent = res.meeting.summary || 'Meeting memory & tasks saved to Dashboard!';
       } catch (err) {
         $('end-progress').style.color = '#fca5a5';
-        $('end-progress').textContent = `✕ Error: ${err.message}`;
+        $('end-progress').textContent = `✕ ${err.message}`;
         $('end-confirm-btn').disabled = false;
+        $('end-save-local-btn').hidden = false;
+        return;
       }
+
+      let completed = 0;
+      let stoppedReason = '';
+      if (autoRun && savedMeeting.createdTasks.length) {
+        for (let i = 0; i < savedMeeting.createdTasks.length; i++) {
+          const t = savedMeeting.createdTasks[i];
+          if (i > 0) await Store.sleep(1500);
+          $('end-progress').style.color = 'var(--muted)';
+          $('end-progress').textContent = `⚙ Step 2/2: Bot working on ${t.id} (${i + 1}/${savedMeeting.createdTasks.length}) — "${t.title}"...`;
+          try {
+            await Store.executeTask(t.id, (p) => {
+              if (p.phase === 'status' && p.message) {
+                $('end-progress').textContent = p.message;
+              }
+            });
+            completed++;
+            renderGrid();
+          } catch (taskErr) {
+            stoppedReason = ` (Task ${t.id} pending: ${taskErr.message.slice(0, 90)})`;
+            break;
+          }
+        }
+      }
+
+      $('end-dialog').close();
+      $('result-banner').hidden = false;
+      $('result-text').textContent = `✅ Meeting #${savedMeeting.meeting.number} saved! Memory +${savedMeeting.addedMemories.length} | Tasks +${savedMeeting.createdTasks.length}${autoRun ? ` | Deliverables: ${completed}/${savedMeeting.createdTasks.length}` : ''}${stoppedReason}`;
+      $('cc-who').textContent = 'නිමාලි (PM) • Synced to Dashboard';
+      $('cc-text').textContent = savedMeeting.meeting.summary || 'Meeting memory & tasks saved to Dashboard!';
     });
 
     // ---- Mic ----

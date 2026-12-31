@@ -390,15 +390,40 @@
     ].join('\n');
   }
 
-  async function callAI(systemPrompt, userPrompt, opts = {}) {
-    const brain = opts.brain || loadBrain();
-    const key = (brain.apiKey || '').trim();
-    const model = (brain.model || DEFAULT_MODELS[brain.provider] || DEFAULT_MODELS.gemini).trim();
-    if (!key) throw new Error('NO_KEY');
-    const jsonMode = Boolean(opts.json);
-    const temperature = typeof opts.temperature === 'number' ? opts.temperature : 0.7;
+  const MODEL_FALLBACKS = {
+    gemini: ['gemini-2.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-flash'],
+    groq: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'],
+    openrouter: ['meta-llama/llama-3.3-70b-instruct:free', 'google/gemma-3-27b-it:free']
+  };
 
-    if (brain.provider === 'gemini') {
+  // Remember a working fallback model for 10 minutes so we skip congested models automatically
+  let preferredHealthyModel = { provider: null, model: null, until: 0 };
+
+  function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  function isTransientAIError(status, message) {
+    if ([429, 500, 502, 503, 504].includes(status)) return true;
+    return /high demand|overloaded|unavailable|rate limit|temporarily|quota|capacity|try again later|resource exhausted/i.test(String(message || ''));
+  }
+
+  function isModelNotFoundError(status, message) {
+    return status === 404 || /not found|not supported for generatecontent|does not exist/i.test(String(message || ''));
+  }
+
+  function getModelCandidates(provider, requestedModel) {
+    const list = [];
+    if (preferredHealthyModel.provider === provider && preferredHealthyModel.model && Date.now() < preferredHealthyModel.until) {
+      list.push(preferredHealthyModel.model);
+    }
+    if (requestedModel) list.push(requestedModel);
+    (MODEL_FALLBACKS[provider] || []).forEach(m => list.push(m));
+    return [...new Set(list.filter(Boolean))];
+  }
+
+  async function callSingleModel(provider, key, model, systemPrompt, userPrompt, jsonMode, temperature) {
+    if (provider === 'gemini') {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
       const genConfig = { temperature };
       if (jsonMode) genConfig.responseMimeType = 'application/json';
@@ -415,11 +440,15 @@
         })
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error?.message || `Gemini HTTP ${res.status}`);
+      if (!res.ok) {
+        const err = new Error(data.error?.message || `Gemini HTTP ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
       return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
     }
 
-    const url = brain.provider === 'groq'
+    const url = provider === 'groq'
       ? 'https://api.groq.com/openai/v1/chat/completions'
       : 'https://openrouter.ai/api/v1/chat/completions';
 
@@ -439,8 +468,116 @@
       })
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error?.message || `${brain.provider} HTTP ${res.status}`);
+    if (!res.ok) {
+      const err = new Error(data.error?.message || `${provider} HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
     return data.choices?.[0]?.message?.content || '';
+  }
+
+  async function callAI(systemPrompt, userPrompt, opts = {}) {
+    const brain = opts.brain || loadBrain();
+    const key = (brain.apiKey || '').trim();
+    const provider = brain.provider || 'gemini';
+    const requestedModel = (brain.model || DEFAULT_MODELS[provider] || DEFAULT_MODELS.gemini).trim();
+    if (!key) throw new Error('NO_KEY');
+    const jsonMode = Boolean(opts.json);
+    const temperature = typeof opts.temperature === 'number' ? opts.temperature : 0.7;
+    const onStatus = typeof opts.onStatus === 'function' ? opts.onStatus : null;
+
+    // Single direct probe when explicitly testing a specific model in settings
+    const candidates = opts.noFallback ? [requestedModel] : getModelCandidates(provider, requestedModel);
+    let lastError = null;
+
+    for (let i = 0; i < candidates.length; i++) {
+      const model = candidates[i];
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          if (i > 0 && attempt === 0 && onStatus) {
+            onStatus(`⏳ කලින් model එක busy — auto-switching to ${model}...`);
+          }
+          const text = await callSingleModel(provider, key, model, systemPrompt, userPrompt, jsonMode, temperature);
+          preferredHealthyModel = { provider, model, until: Date.now() + 10 * 60 * 1000 };
+          return text;
+        } catch (err) {
+          lastError = err;
+          const status = err.status || 0;
+          const msg = err.message || '';
+          const transient = isTransientAIError(status, msg);
+          const notFound = isModelNotFoundError(status, msg);
+
+          // Invalid key / auth error -> fail immediately
+          if (status === 401 || status === 403 || /api key not valid|invalid api key|unauthorized/i.test(msg)) {
+            throw err;
+          }
+          // Missing model -> skip straight to next fallback model
+          if (notFound) break;
+          // Transient 503/429 -> wait briefly once on first attempt, then move to next fallback model
+          if (transient) {
+            if (attempt === 0 && i === 0) {
+              if (onStatus) onStatus(`⏳ ${model} busy (${status || 'high demand'}) — retrying shortly...`);
+              await sleep(1200);
+              continue;
+            }
+            break;
+          }
+          // Unknown non-transient error -> stop retrying
+          throw err;
+        }
+      }
+    }
+
+    const finalMsg = lastError?.message || 'AI model unavailable right now.';
+    const wrapped = new Error(`${finalMsg} (Fallback models ටිකත් දැනට busy — මොහොතකින් try කරන්න හෝ Groq Free key එකක් try කරන්න.)`);
+    wrapped.isTransient = isTransientAIError(lastError?.status || 0, finalMsg);
+    throw wrapped;
+  }
+
+  function saveMeetingWithoutAI() {
+    const state = loadState();
+    const active = state.activeMeeting;
+    const transcript = active.transcript || [];
+    if (!transcript.length) {
+      throw new Error('Meeting එකේ තවම messages නැහැ!');
+    }
+    const ceoNotes = transcript.filter(t => t.roleId === 'ceo').map(t => t.text);
+    const shortSummary = ceoNotes.length
+      ? `Saved locally while AI was busy. CEO key notes: ${ceoNotes.slice(-2).join(' | ').slice(0, 220)}`
+      : `Saved locally (${transcript.length} messages) while AI was busy.`;
+    const archivedMeeting = {
+      id: active.id,
+      number: active.number,
+      date: todayShort(),
+      topic: active.topic || `Meeting #${active.number}`,
+      status: 'ended',
+      summary: shortSummary,
+      decisions: ceoNotes.slice(-3),
+      createdTaskIds: [],
+      transcript: transcript.slice()
+    };
+    state.meetings.push(archivedMeeting);
+    if (ceoNotes.length) {
+      state.memory.push({
+        id: nextMemoryId(state),
+        category: 'note',
+        text: `Meeting #${archivedMeeting.number} (saved locally): ${ceoNotes.slice(-2).join(' / ').slice(0, 240)}`,
+        source: `Meeting #${archivedMeeting.number}`,
+        createdAt: todayShort()
+      });
+    }
+    const nextNum = archivedMeeting.number + 1;
+    state.activeMeeting = {
+      id: `MTG-${String(nextNum).padStart(3, '0')}`,
+      number: nextNum,
+      topic: 'Weekly Team Room',
+      startedAt: nowISO(),
+      transcript: []
+    };
+    state.bots.forEach(b => { b.status = 'idle'; b.currentTaskId = null; });
+    logActivity(state, 'pm', `Meeting #${archivedMeeting.number} safely saved locally (AI busy fallback).`);
+    saveState(state);
+    return { meeting: archivedMeeting, addedMemories: ceoNotes.length ? [1] : [], createdTasks: [] };
   }
 
   function extractJson(raw) {
@@ -486,7 +623,11 @@
       transcriptText
     ].join('\n');
 
-    const raw = await callAI(systemPrompt, userPrompt, { json: true, temperature: 0.3 });
+    const raw = await callAI(systemPrompt, userPrompt, {
+      json: true,
+      temperature: 0.3,
+      onStatus: options.onStatus
+    });
     const parsed = extractJson(raw);
 
     const addedMemories = [];
@@ -606,7 +747,12 @@
         `Source Meeting: ${task.sourceMeetingId || 'Dashboard'}`
       ].join('\n');
 
-      const output = await callAI(systemPrompt, userPrompt, { temperature: 0.5 });
+      const output = await callAI(systemPrompt, userPrompt, {
+        temperature: 0.5,
+        onStatus: (msg) => {
+          if (onProgress) onProgress({ phase: 'status', message: msg, task, bot });
+        }
+      });
 
       // Reload latest state to avoid overwriting concurrent edits
       state = loadState();
@@ -699,6 +845,7 @@
 
   global.MSDevStore = {
     DEFAULT_MODELS,
+    MODEL_FALLBACKS,
     loadBrain,
     saveBrain,
     hasBrain,
@@ -714,11 +861,13 @@
     extractJson,
     extractHtmlBlock,
     endMeetingAndSync,
+    saveMeetingWithoutAI,
     executeTask,
     buildGitHubIssueUrl,
     exportBackupJson,
     importBackupJson,
     resetAll,
+    sleep,
     todayShort,
     timeShort,
     uid

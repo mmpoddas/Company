@@ -645,7 +645,9 @@
       if (!Store.hasBrain()) { openBrainDialog(); return; }
       try {
         toast(`🤖 ${taskId} වැඩේ bot ට දුන්නා...`);
-        const deliv = await Store.executeTask(taskId);
+        const deliv = await Store.executeTask(taskId, (p) => {
+          if (p.phase === 'status' && p.message) toast(p.message);
+        });
         renderAll();
         toast(`✅ ${taskId} ඉවරයි → ${deliv.id} Owner Approval එකට ready!`);
       } catch (err) {
@@ -667,9 +669,13 @@
       $('run-all-btn').disabled = true;
       $('run-all-tasks-btn').disabled = true;
       try {
-        for (const t of todos) {
+        for (let i = 0; i < todos.length; i++) {
+          const t = todos[i];
+          if (i > 0) await Store.sleep(1500);
           toast(`⚙ Running ${t.id} (${Store.getBot(state, t.assignee).name.split(' ')[0]})...`);
-          await Store.executeTask(t.id);
+          await Store.executeTask(t.id, (p) => {
+            if (p.phase === 'status' && p.message) toast(p.message);
+          });
           renderAll();
         }
         toast(`🎉 Tasks ${todos.length}ම ඉවරයි! Deliverables & Approvals බලන්න.`);
