@@ -1,0 +1,54 @@
+{
+  "name": "MS Development OS",
+  "short_name": "MS Dev",
+  "description": "MS Development — Rs. 0 AI-powered software company OS with 8 AI agents, Voice Team Room, Memory, Dashboard & Live Apps.",
+  "start_url": "./dashboard/index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0c101b",
+  "theme_color": "#4f46e5",
+  "lang": "si",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "AI Team Room",
+      "short_name": "Team Room",
+      "url": "./boardroom/index.html"
+    },
+    {
+      "name": "Dashboard",
+      "short_name": "Dashboard",
+      "url": "./dashboard/index.html"
+    },
+    {
+      "name": "GPA Calculator",
+      "short_name": "GPA",
+      "url": "./products/gpa-calculator/index.html"
+    },
+    {
+      "name": "Expense Tracker",
+      "short_name": "Expenses",
+      "url": "./products/expense-tracker/index.html"
+    }
+  ]
+}

@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#4f46e5" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <title>MS Development — AI-Powered Software Company</title>
   <style>
     :root {
@@ -231,6 +234,24 @@
           <div class="bot-role">QA & Security Tester</div>
           <p style="font-size:13px">Bugs, mobile view, සහ data safety release එකට කලින් check කිරීම.</p>
         </div>
+        <div class="card">
+          <div class="avatar" style="background:#06b6d4">D</div>
+          <div class="bot-name">දිනුක (Dinuka)</div>
+          <div class="bot-role">Database & Auth Engineer</div>
+          <p style="font-size:13px">Rs. 0 DB schemas, Firebase Auth/Firestore & security rules.</p>
+        </div>
+        <div class="card">
+          <div class="avatar" style="background:#14b8a6">C</div>
+          <div class="bot-name">කසුන් (Kasun)</div>
+          <div class="bot-role">DevOps & GitHub Lead</div>
+          <p style="font-size:13px"><code>mmpoddas/Company</code> repo, Actions QA, සහ live deploys.</p>
+        </div>
+        <div class="card">
+          <div class="avatar" style="background:#f97316">H</div>
+          <div class="bot-name">හසිනි (Hasini)</div>
+          <div class="bot-role">Marketing & Launch Lead</div>
+          <p style="font-size:13px">Launch posts, user growth, සහ Rs. 0 promotion plans.</p>
+        </div>
       </div>
     </section>
 
@@ -240,17 +261,17 @@
         <div class="card">
           <div class="step-num">STEP 01</div>
           <h3>Weekly Voice Meet</h3>
-          <p>සතියකට වරක් MS Development Meet එකට join වෙලා වොයිස් එකෙන් Bots එක්ක කතා කරන්න.</p>
+          <p>සතියකට වරක් MS Development AI Team Room එකේ වොයිස් එකෙන් Bots 8 දෙනා එක්ක කතා කරන්න.</p>
         </div>
         <div class="card">
           <div class="step-num">STEP 02</div>
           <h3>AI Subagents Build</h3>
-          <p>Antigravity ඇතුළේ AI Subagents ලා තනියම app / website code එක ලියලා test කරයි.</p>
+          <p>Antigravity ඇතුළේ real AI Subagents ලා 8 දෙනා තනියම app / website code ලියලා test කරයි.</p>
         </div>
         <div class="card">
           <div class="step-num">STEP 03</div>
           <h3>GitHub Live Launch</h3>
-          <p>GitHub repo එකට push කරලා Rs. 0 GitHub Pages වලින් live link එකක් විදිහට ඔයාට දෙයි.</p>
+          <p><code>mmpoddas/Company</code> repo එකට push කරලා <code>mmpoddas.github.io/Company/</code> live link දෙයි.</p>
         </div>
       </div>
     </section>
@@ -260,5 +281,10 @@
       <a href="https://github.com/mmpoddas/Company" target="_blank" rel="noopener">github.com/mmpoddas/Company</a>
     </footer>
   </div>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  </script>
 </body>
 </html>

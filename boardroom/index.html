@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#4f46e5" />
+  <link rel="manifest" href="../manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="../icons/icon-192.png" />
   <title>MS Development — Live AI Team Room</title>
   <style>
     :root {
@@ -621,7 +624,7 @@
         `- ${focusLine}`,
         'Output ONLY valid JSON:',
         '{"replies":[{"botId":"pm","text":"..."}]}',
-        'Allowed botId values: pm, researcher, designer, developer, qa.'
+        'Allowed botId values: pm, researcher, designer, developer, backend, qa, devops, growth.'
       ].join('\n');
     }
 
@@ -663,7 +666,7 @@
           }
         );
         const parsed = Store.extractJson(raw);
-        const valid = new Set(['pm', 'researcher', 'designer', 'developer', 'qa']);
+        const valid = new Set(['pm', 'researcher', 'designer', 'developer', 'backend', 'qa', 'devops', 'growth']);
         const replies = (Array.isArray(parsed.replies) ? parsed.replies : [])
           .filter(r => r && typeof r.text === 'string' && r.text.trim())
           .map(r => ({ botId: valid.has(r.botId) ? r.botId : 'pm', text: r.text.trim() }));
@@ -928,6 +931,10 @@
       renderGrid();
       renderTranscript();
     });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('../sw.js').catch(() => {});
+    }
 
     syncHeaderAndMeta();
     updateTargetLabel();

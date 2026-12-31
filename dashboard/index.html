@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#4f46e5" />
+  <link rel="manifest" href="../manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="../icons/icon-192.png" />
   <title>MS Development — Command Center Dashboard</title>
   <style>
     :root {
@@ -213,6 +216,7 @@
         <button id="brain-btn" type="button" class="btn brain-off">🧠 Connect Free AI</button>
         <a class="btn btn-primary" href="../boardroom/index.html">🎥 Live AI Meeting Room</a>
         <button id="run-all-btn" type="button" class="btn btn-success">⚡ වැඩ ටික Run කරන්න</button>
+        <button id="install-app-btn" type="button" class="btn">📲 Install App</button>
         <button id="help-btn" type="button" class="btn">? උදව්</button>
         <a class="btn" href="../index.html">← Home</a>
       </div>
@@ -450,7 +454,10 @@
             <option value="researcher">කවිඳු (Research)</option>
             <option value="designer">සිතුමි (Design)</option>
             <option value="developer" selected>රොෂාන් (Developer)</option>
+            <option value="backend">දිනුක (DB / Auth)</option>
             <option value="qa">තරිඳු (QA)</option>
+            <option value="devops">කසුන් (GitHub / Deploy)</option>
+            <option value="growth">හසිනි (Marketing)</option>
           </select>
         </div>
         <div class="field" style="flex:1;min-width:120px;">
@@ -1300,6 +1307,27 @@
       renderDeliverables(state);
       renderMemoryAndMeetings(state);
       renderTeam(state);
+    }
+
+    // ---- Android PWA Install + Service Worker ----
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      $('install-app-btn').textContent = '📲 Install Android App';
+    });
+    $('install-app-btn').addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const choice = await deferredPrompt.userChoice;
+        if (choice.outcome === 'accepted') toast('🎉 MS Dev App installed!');
+        deferredPrompt = null;
+      } else {
+        toast('Android Chrome: ⋮ Menu → "Add to Home screen" / "Install app"!');
+      }
+    });
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('../sw.js').catch(() => {});
     }
 
     Store.subscribe(renderAll);

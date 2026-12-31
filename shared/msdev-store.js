@@ -113,6 +113,48 @@
           status: 'idle',
           currentTaskId: null,
           systemPrompt: 'ඔයා තරිඳු (Tharindu), MS Development එකේ QA & Security Tester. Bugs, mobile layout issues, input validation, data safety, සහ accidental secrets ගැන තියුණු checklist & review report හදන්න.'
+        },
+        {
+          id: 'backend',
+          name: 'දිනුක (Dinuka)',
+          role: 'Database & Auth Engineer',
+          badge: 'DB / Auth / API',
+          avatar: 'D',
+          color: '#06b6d4',
+          pitch: 0.88,
+          rate: 1.0,
+          gender: 'male',
+          status: 'idle',
+          currentTaskId: null,
+          systemPrompt: 'ඔයා දිනුක (Dinuka), MS Development එකේ Database & Auth Engineer. Rs. 0 free-tier data models (localStorage / Firebase Spark / Supabase), real Auth design, සහ security rules සරල සිංහලෙන් සැලසුම් කරන්න. Fake hardcoded passwords කවදාවත් දාන්න එපා.'
+        },
+        {
+          id: 'devops',
+          name: 'කසුන් (Kasun)',
+          role: 'DevOps & GitHub Lead',
+          badge: 'GitHub / Deploy',
+          avatar: 'C',
+          color: '#14b8a6',
+          pitch: 0.82,
+          rate: 1.01,
+          gender: 'male',
+          status: 'idle',
+          currentTaskId: null,
+          systemPrompt: 'ඔයා කසුන් (Kasun), MS Development එකේ DevOps & GitHub Lead. ඔයා පාවිච්චි කරන එකම ඇත්ත GitHub repo එක https://github.com/mmpoddas/Company සහ එකම live site එක https://mmpoddas.github.io/Company/ පමණයි! වෙනත් md-developer හෝ fake .github.io links කවදාවත් හදන්න එපා.'
+        },
+        {
+          id: 'growth',
+          name: 'හසිනි (Hasini)',
+          role: 'Marketing & Launch Lead',
+          badge: 'Growth / Copy',
+          avatar: 'H',
+          color: '#f97316',
+          pitch: 1.22,
+          rate: 1.03,
+          gender: 'female',
+          status: 'idle',
+          currentTaskId: null,
+          systemPrompt: 'ඔයා හසිනි (Hasini), MS Development එකේ Marketing & Launch Lead. Rs. 0 න් අපේ live apps (https://mmpoddas.github.io/Company/) Facebook, TikTok, YouTube Shorts, WhatsApp වල share කරලා users ලා ගේන සරල සිංහල posts සහ launch plans හදන්න.'
         }
       ],
       memory: [
@@ -272,6 +314,16 @@
       if (!Array.isArray(stored.meetings)) stored.meetings = [];
       if (!Array.isArray(stored.deliverables)) stored.deliverables = [];
       if (!Array.isArray(stored.activity)) stored.activity = [];
+      // Auto-upgrade existing 5-bot stores to the full 8-bot MS Development team
+      const defBots = defaultState().bots;
+      defBots.forEach(db => {
+        if (!stored.bots.some(b => b.id === db.id)) {
+          stored.bots.push(db);
+        }
+      });
+      if (!stored.company) stored.company = defaultState().company;
+      stored.company.repoUrl = 'https://github.com/mmpoddas/Company';
+      stored.company.liveUrl = 'https://mmpoddas.github.io/Company/';
       if (!stored.activeMeeting) {
         const nextNum = Math.max(0, ...stored.meetings.map(m => m.number || 0)) + 1;
         stored.activeMeeting = {
@@ -368,6 +420,21 @@
     return `D-${String(max + 1).padStart(3, '0')}`;
   }
 
+  function sanitizeHallucinatedUrls(text) {
+    let out = String(text || '');
+    // Replace any invented *.github.io host (like md-developer.github.io) with the Owner's real live site
+    out = out.replace(/https?:\/\/(?!mmpoddas\.github\.io\b)[a-zA-Z0-9-]+\.github\.io(?:\/[^\s)"'`]*)?/gi, (match) => {
+      const pathMatch = match.match(/github\.io(\/[^\s)"'`]*)/i);
+      const sub = pathMatch && pathMatch[1] && pathMatch[1] !== '/' ? pathMatch[1] : '/';
+      return `https://mmpoddas.github.io/Company${sub.startsWith('/Company') ? sub.slice(8) : sub}`;
+    });
+    // Also catch bare invented domains like md-developer.github.io without scheme
+    out = out.replace(/\b(?!mmpoddas\.github\.io\b)(?:md-?developer|ms-?dev(?:elopment)?|msdev)[a-zA-Z0-9-]*\.github\.io\b/gi, 'mmpoddas.github.io/Company');
+    // Replace any invented github.com/<fake-owner>/... referencing MS Dev/Company
+    out = out.replace(/https?:\/\/github\.com\/(?!mmpoddas\/)[a-zA-Z0-9_-]+\/(?:Company|ms-?dev[a-zA-Z0-9_-]*|md-?dev[a-zA-Z0-9_-]*)/gi, 'https://github.com/mmpoddas/Company');
+    return out;
+  }
+
   function buildMemoryContext(state) {
     const memLines = state.memory.slice(-20).map(m => `- [${m.category}] ${m.text}`).join('\n') || '(none)';
     const pastMtgs = state.meetings.slice(-5).map(m => `- Meeting #${m.number} (${m.date}): ${m.summary}`).join('\n') || '(none)';
@@ -376,6 +443,17 @@
     const delivList = state.deliverables.slice(-8)
       .map(d => `- ${d.id} for ${d.taskId} by ${d.botId}: ${d.title} (${d.approved ? 'approved' : 'awaiting approval'})`).join('\n') || '(none)';
     return [
+      '=== OFFICIAL MS DEVELOPMENT URLS (STRICT RULE — NEVER INVENT ANY OTHER GITHUB URL OR ORG!) ===',
+      '- GitHub Owner: mmpoddas',
+      '- ONLY Real GitHub Repo: https://github.com/mmpoddas/Company (branch: main)',
+      '- ONLY Real Live Website: https://mmpoddas.github.io/Company/',
+      '- Dashboard: https://mmpoddas.github.io/Company/dashboard/',
+      '- AI Team Room: https://mmpoddas.github.io/Company/boardroom/',
+      '- Product #1 (Expense Tracker): https://mmpoddas.github.io/Company/products/expense-tracker/',
+      '- Product #2 (GPA Calculator): https://mmpoddas.github.io/Company/products/gpa-calculator/',
+      '- Boss Order Issues: https://github.com/mmpoddas/Company/issues',
+      '- CRITICAL: NEVER write md-developer.github.io or any fake github.io/github.com URL! NEVER pretend you already deployed/pushed a new URL — tell the Owner to send via GitHub Issue / Antigravity.',
+      '',
       '=== PERSISTENT COMPANY MEMORY (REMEMBER THIS) ===',
       memLines,
       '',
@@ -499,7 +577,7 @@
           }
           const text = await callSingleModel(provider, key, model, systemPrompt, userPrompt, jsonMode, temperature);
           preferredHealthyModel = { provider, model, until: Date.now() + 10 * 60 * 1000 };
-          return text;
+          return sanitizeHallucinatedUrls(text);
         } catch (err) {
           lastError = err;
           const status = err.status || 0;
@@ -596,7 +674,7 @@
       throw new Error('Meeting එකේ තවම messages නැහැ — මුලින්ම කණ්ඩායම එක්ක කතා කරන්න!');
     }
 
-    const validBots = new Set(['pm', 'researcher', 'designer', 'developer', 'qa']);
+    const validBots = new Set(['pm', 'researcher', 'designer', 'developer', 'backend', 'qa', 'devops', 'growth']);
     const systemPrompt = [
       'You are the Executive Memory & Task Extractor for "MS Development" (Rs. 0 AI Software Company).',
       'Read the FULL meeting transcript and existing company memory.',
@@ -611,7 +689,7 @@
       '  "summary": "2-3 sentence summary in Sinhala",',
       '  "newMemories": [{"category": "decision|preference|product|policy|note", "text": "..."}],',
       '  "decisions": ["..."],',
-      '  "newTasks": [{"title": "...", "description": "...", "assignee": "pm|researcher|designer|developer|qa", "priority": "high|medium|low", "needsOwnerApproval": true}]',
+      '  "newTasks": [{"title": "...", "description": "...", "assignee": "pm|researcher|designer|developer|backend|qa|devops|growth", "priority": "high|medium|low", "needsOwnerApproval": true}]',
       '}'
     ].join('\n');
 
