@@ -3,90 +3,108 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MS Development Meet — AI Voice Meeting Room</title>
+  <title>MS Development — Live AI Team Room</title>
   <style>
     :root {
       color-scheme: dark;
-      --bg: #202124;
-      --tile: #3c4043;
-      --tile-active: #28354a;
-      --bar: #202124;
-      --panel: #282a2d;
-      --border: #3c4043;
-      --text: #e8eaed;
-      --muted: #9aa0a6;
-      --blue: #8ab4f8;
-      --blue-solid: #1a73e8;
-      --red: #ea4335;
-      --green: #34a853;
-      --amber: #fbbc04;
-      --b-ceo: #00acc1;
-      --b-pm: #1a73e8;
-      --b-res: #9334e6;
-      --b-des: #e91e63;
-      --b-dev: #1e8e3e;
-      --b-qa: #f9ab00;
+      --bg: #181a20;
+      --surface: #20232b;
+      --tile: #2a2e38;
+      --tile-active: #23334f;
+      --border: #3a404f;
+      --text: #f1f5f9;
+      --muted: #9aa4b8;
+      --blue: #7ab0ff;
+      --blue-solid: #2563eb;
+      --red: #ef4444;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --b-ceo: #06b6d4;
+      --b-pm: #3b82f6;
+      --b-res: #a855f7;
+      --b-des: #ec4899;
+      --b-dev: #10b981;
+      --b-qa: #f59e0b;
     }
     * { box-sizing: border-box; }
-    html, body { height: 100%; }
+    html, body { min-height: 100%; }
     body {
       margin: 0;
       background: var(--bg);
       color: var(--text);
-      font-family: system-ui, -apple-system, "Google Sans", "Noto Sans Sinhala", "Segoe UI", Roboto, sans-serif;
+      font-family: system-ui, -apple-system, "Noto Sans Sinhala", "Segoe UI", Roboto, sans-serif;
       display: flex;
       flex-direction: column;
       min-height: 100vh;
     }
-    button, input, select { font: inherit; color: inherit; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    a { color: var(--blue); }
 
-    /* Top Meet Bar */
+    /* Top Bar */
     .topbar {
       display: flex; align-items: center; justify-content: space-between;
-      gap: 12px; padding: 10px 16px;
-      background: #17181b;
+      gap: 10px; padding: 10px 16px;
+      background: #12141a;
       border-bottom: 1px solid var(--border);
       flex-wrap: wrap;
     }
     .brand { display: flex; align-items: center; gap: 10px; }
-    .meet-dot {
-      width: 10px; height: 10px; border-radius: 50%; background: var(--green);
-      box-shadow: 0 0 0 3px rgba(52, 168, 83, 0.25);
+    .dot {
+      width: 10px; height: 10px; border-radius: 50%; background: var(--amber);
     }
-    .brand strong { font-size: 15px; }
+    .dot.live { background: var(--green); box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25); }
+    .brand strong { font-size: 15px; display: block; line-height: 1.2; }
     .brand span { font-size: 12px; color: var(--muted); }
     .top-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .home-link {
-      text-decoration: none; font-size: 12px; padding: 5px 10px; border-radius: 8px;
-      background: var(--tile); color: var(--text); border: 1px solid #5f6368;
+    .top-btn, .top-link {
+      text-decoration: none; font-size: 12px; font-weight: 600;
+      padding: 6px 11px; border-radius: 8px;
+      background: var(--tile); color: var(--text);
+      border: 1px solid var(--border); cursor: pointer;
     }
-    .home-link:hover { background: #4a4e52; }
+    .top-btn.brain-off { border-color: var(--amber); color: #fde68a; }
+    .top-btn.brain-on { border-color: var(--green); color: #bbf7d0; }
     select {
-      background: var(--tile); border: 1px solid #5f6368; border-radius: 8px;
-      padding: 5px 8px; font-size: 12px;
+      background: var(--tile); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 8px; font-size: 12px;
     }
 
-    /* Main Meet Stage + Side Drawer */
+    /* Setup Banner */
+    .setup-banner {
+      margin: 12px 16px 0;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; font-size: 13px;
+    }
+    .setup-banner[hidden] { display: none; }
+    .setup-banner button {
+      background: var(--amber); color: #111827; border: none;
+      padding: 7px 14px; border-radius: 8px; font-weight: 700; font-size: 12px; cursor: pointer;
+    }
+
+    /* Layout */
     .main {
       flex: 1;
       display: grid;
       grid-template-columns: 1fr;
       gap: 12px;
-      padding: 12px 16px 8px;
+      padding: 12px 16px;
       min-height: 0;
     }
     @media (min-width: 960px) {
-      .main.drawer-open { grid-template-columns: 1fr 330px; }
+      .main.drawer-open { grid-template-columns: 1.25fr 380px; }
     }
     .stage-wrap { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 
-    /* Google Meet Tile Grid */
+    /* Team Tiles */
     .tile-grid {
       flex: 1;
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 10px;
-      align-content: stretch;
     }
     @media (min-width: 640px) {
       .tile-grid { grid-template-columns: repeat(3, 1fr); }
@@ -95,56 +113,42 @@
       position: relative;
       background: var(--tile);
       border: 2px solid transparent;
-      border-radius: 12px;
-      min-height: 155px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 16px 10px 30px;
+      border-radius: 14px;
+      min-height: 150px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 8px; padding: 16px 10px 30px;
       cursor: pointer;
-      overflow: hidden;
       transition: border-color 0.15s ease, background 0.15s ease;
     }
-    .tile:hover { background: #46494d; }
-    .tile.speaking {
-      background: var(--tile-active);
-      border-color: var(--blue);
-    }
-    .avatar-wrap { position: relative; width: 72px; height: 72px; display: grid; place-items: center; }
+    .tile:hover { background: #333845; }
+    .tile.selected { border-color: rgba(122, 176, 255, 0.55); }
+    .tile.speaking { background: var(--tile-active); border-color: var(--blue); }
+    .avatar-wrap { position: relative; width: 68px; height: 68px; display: grid; place-items: center; }
     .ring {
       position: absolute; inset: -7px; border-radius: 50%;
-      border: 3px solid var(--blue);
-      opacity: 0; pointer-events: none;
+      border: 3px solid var(--blue); opacity: 0; pointer-events: none;
     }
-    .tile.speaking .ring {
-      opacity: 1;
-      animation: speakRing 1.3s ease-out infinite;
-    }
+    .tile.speaking .ring { opacity: 1; animation: speakRing 1.3s ease-out infinite; }
     @keyframes speakRing {
       0% { transform: scale(0.92); opacity: 0.9; }
-      100% { transform: scale(1.24); opacity: 0; }
+      100% { transform: scale(1.25); opacity: 0; }
     }
     .avatar {
-      width: 72px; height: 72px; border-radius: 50%;
-      color: #fff; font-weight: 800; font-size: 28px;
+      width: 68px; height: 68px; border-radius: 50%;
+      color: #fff; font-weight: 800; font-size: 26px;
       display: grid; place-items: center;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
     }
-    .tile-role { font-size: 12px; color: #cbd5e1; text-align: center; }
+    .tile-role { font-size: 12px; color: var(--muted); text-align: center; }
     .tile-name {
       position: absolute; left: 10px; bottom: 8px;
       font-size: 12px; font-weight: 600;
-      display: inline-flex; align-items: center; gap: 6px;
       background: rgba(0, 0, 0, 0.45); padding: 2px 8px; border-radius: 6px;
     }
     .tile-wave {
       position: absolute; top: 10px; right: 10px;
       display: flex; align-items: center; gap: 2px; height: 14px;
-      padding: 2px 6px; border-radius: 999px;
-      background: rgba(26, 115, 232, 0.85);
-      opacity: 0; transition: opacity 0.15s ease;
+      padding: 2px 6px; border-radius: 999px; background: rgba(37, 99, 235, 0.9);
+      opacity: 0;
     }
     .tile.speaking .tile-wave { opacity: 1; }
     .tile-wave i {
@@ -158,162 +162,247 @@
       .tile.speaking .ring, .tile-wave i, .ctrl.listening { animation: none !important; }
     }
 
-    /* Live CC Captions Strip */
+    /* Live CC */
     .cc-bar {
-      background: rgba(0, 0, 0, 0.55);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 14px;
-      display: flex; flex-direction: column; gap: 3px;
-      min-height: 58px;
+      background: #12141a; border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px 14px; min-height: 66px; display: flex; flex-direction: column; gap: 4px;
     }
-    .cc-bar[hidden] { display: none; }
     .cc-who { font-size: 12px; font-weight: 700; color: var(--blue); }
-    .cc-text { font-size: 14px; line-height: 1.45; }
+    .cc-text { font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
 
-    /* Side Drawer (Chat & Transcript) */
+    /* Side Chat Drawer */
     .drawer {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      display: flex; flex-direction: column;
-      max-height: 540px;
-      overflow: hidden;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      display: flex; flex-direction: column; max-height: 580px; overflow: hidden;
     }
     .drawer[hidden] { display: none; }
     .drawer-head {
-      display: flex; align-items: center; justify-content: space-between;
       padding: 12px 14px; border-bottom: 1px solid var(--border);
-      font-size: 14px; font-weight: 700;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 13px; font-weight: 700;
+    }
+    .drawer-head-actions { display: flex; gap: 6px; }
+    .mini-btn {
+      font-size: 11px; padding: 4px 8px; border-radius: 7px;
+      background: var(--tile); border: 1px solid var(--border); cursor: pointer;
     }
     .drawer-body {
-      flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+      flex: 1; overflow-y: auto; padding: 12px;
+      display: flex; flex-direction: column; gap: 10px;
     }
     .msg {
-      background: #202124; border: 1px solid var(--border); border-radius: 10px;
-      padding: 8px 10px; font-size: 13px;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 11px; padding: 9px 11px; font-size: 13px; line-height: 1.48;
+      white-space: pre-wrap;
     }
     .msg.ceo { border-color: var(--b-ceo); }
-    .msg-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+    .msg.err { border-color: var(--red); color: #fecaca; }
+    .msg-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
     .msg-head strong { color: var(--text); font-size: 12px; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--border); }
-    .chip {
-      font-size: 11px; padding: 4px 9px; border-radius: 999px;
-      background: var(--tile); border: 1px solid #5f6368; color: var(--text); cursor: pointer;
+    .target-note {
+      padding: 6px 12px; font-size: 11px; color: var(--muted);
+      border-top: 1px solid var(--border); background: #191c24;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
     }
-    .chip:hover { border-color: var(--blue); }
     .drawer-input {
       display: flex; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--border);
     }
     .drawer-input input {
-      flex: 1; min-width: 0; padding: 8px 10px; border-radius: 999px;
-      background: #202124; border: 1px solid #5f6368; font-size: 13px;
+      flex: 1; min-width: 0; padding: 9px 12px; border-radius: 999px;
+      background: var(--bg); border: 1px solid var(--border); font-size: 13px;
     }
     .drawer-input button {
-      padding: 8px 12px; border-radius: 999px; border: none;
+      padding: 9px 14px; border-radius: 999px; border: none;
       background: var(--blue-solid); color: #fff; font-weight: 600; font-size: 13px; cursor: pointer;
     }
+    .drawer-input button:disabled { opacity: 0.5; cursor: not-allowed; }
 
-    /* Bottom Google Meet Control Dock */
+    /* Bottom Control Dock */
     .dock {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
       gap: 10px; padding: 12px 16px;
-      background: #17181b;
-      border-top: 1px solid var(--border);
+      background: #12141a; border-top: 1px solid var(--border);
     }
-    .dock-left { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .dock-center { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
-    .dock-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .dock-left { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+    .dock-center { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .dock-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .ctrl {
-      height: 44px; min-width: 44px; padding: 0 14px;
-      border-radius: 999px; border: none;
-      background: var(--tile); color: var(--text);
-      font-size: 13px; font-weight: 600;
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      cursor: pointer; transition: opacity 0.15s ease, transform 0.12s ease;
+      height: 42px; padding: 0 14px; border-radius: 999px; border: none;
+      background: var(--tile); color: var(--text); font-size: 13px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
     }
-    .ctrl:hover { opacity: 0.9; }
     .ctrl.primary { background: var(--blue-solid); color: #fff; }
     .ctrl.danger { background: var(--red); color: #fff; }
-    .ctrl.active { background: #304c75; color: var(--blue); }
+    .ctrl.active { background: #1e3a5f; color: #bfdbfe; }
     .ctrl.listening { background: var(--red); color: #fff; animation: micPulse 1.1s ease-in-out infinite; }
-    @keyframes micPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
-    .voice-note { font-size: 11px; color: var(--muted); text-align: center; padding: 0 16px 6px; }
+    @keyframes micPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+
+    /* Settings Dialog */
+    dialog {
+      width: min(94vw, 520px);
+      background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 16px; padding: 0;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    }
+    dialog:modal { overscroll-behavior: contain; }
+    dialog::backdrop {
+      overflow: hidden; overscroll-behavior: contain;
+      background: rgba(0, 0, 0, 0.65);
+    }
+    .dlg-body { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+    .dlg-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .dlg-head h1 { margin: 0; font-size: 17px; }
+    .field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; }
+    .field label { color: var(--muted); font-weight: 600; }
+    .field input, .field select {
+      padding: 9px 11px; border-radius: 9px;
+      background: var(--bg); border: 1px solid var(--border); font-size: 13px;
+    }
+    .help-box {
+      padding: 10px 12px; border-radius: 10px;
+      background: var(--bg); border: 1px solid var(--border);
+      font-size: 12px; color: var(--muted); line-height: 1.55;
+    }
+    .dlg-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+    .btn-ghost {
+      padding: 8px 14px; border-radius: 9px; background: var(--tile);
+      border: 1px solid var(--border); font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn-save {
+      padding: 8px 16px; border-radius: 9px; background: var(--blue-solid);
+      border: none; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .test-msg { font-size: 12px; min-height: 18px; }
   </style>
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="meet-dot"></div>
+      <div class="dot" id="brain-dot"></div>
       <div>
-        <strong>MS Development Meet</strong><br />
-        <span id="meet-meta">Weekly AI Boardroom • Code: msd-weekly-ai</span>
+        <strong>MS Development — Live AI Team Room</strong>
+        <span id="brain-subtitle">Real Multi-Agent AI Brain (Rs. 0 Free Tier)</span>
       </div>
     </div>
     <div class="top-right">
-      <select id="lang-select" aria-label="Meeting voice language">
+      <button type="button" id="open-brain-btn" class="top-btn brain-off">🧠 Connect Free AI Brain</button>
+      <select id="lang-select" aria-label="Voice & Reply Language">
         <option value="si-LK">සිංහල (si-LK)</option>
         <option value="en-US">English (en-US)</option>
       </select>
-      <a class="home-link" href="../products/expense-tracker/index.html">💰 Expense Tracker</a>
-      <a class="home-link" href="../index.html">← Company Home</a>
+      <a class="top-link" href="../products/expense-tracker/index.html">💰 Expense Tracker</a>
+      <a class="top-link" href="../index.html">← Home</a>
     </div>
   </header>
 
+  <div class="setup-banner" id="setup-banner">
+    <span>⚠ දැන් බොරු hardcoded replies නැහැ! ඇත්ත AI Agents ලා එක්ක නිදහසේ කතා කරන්න <strong>Free Gemini Key</strong> එකක් (Rs. 0, card ඕනේ නෑ) connect කරන්න.</span>
+    <button type="button" id="banner-connect-btn">Connect Free AI (තත්පර 30න්)</button>
+  </div>
+
   <main class="main drawer-open" id="main-layout">
     <div class="stage-wrap">
-      <div class="tile-grid" id="tile-grid" aria-label="Meeting participants"></div>
-      <div class="cc-bar" id="cc-bar" aria-live="polite">
-        <div class="cc-who" id="cc-who">නිමාලි (PM) • Ready</div>
-        <div class="cc-text" id="cc-text">
-          පහළ නිල් "Start Weekly Call" button එක ඔබලා meeting එක පටන් ගන්න — නැත්නම් "🎤 Speak" ඔබලා Boss විදිහට ඔයාගේ වොයිස් එකෙන් කතා කරන්න!
-        </div>
+      <div class="tile-grid" id="tile-grid" aria-label="MS Development AI Team"></div>
+      <div class="cc-bar" aria-live="polite">
+        <div class="cc-who" id="cc-who">MS Development Team • Ready</div>
+        <div class="cc-text" id="cc-text">Free AI Brain එක connect කරලා "🎤 Speak" ඔබන්න හෝ පහළ chat එකේ ඕනෙම දෙයක් සිංහලෙන් අහන්න — Bots 5 දෙනාම ඇත්තටම හිතලා ඔයාට උත්තර දෙයි!</div>
       </div>
     </div>
 
-    <aside class="drawer" id="chat-drawer" aria-label="In-call messages and transcript">
+    <aside class="drawer" id="chat-drawer" aria-label="Real AI Conversation">
       <div class="drawer-head">
-        <span>In-call transcript</span>
-        <button type="button" id="copy-summary-btn" style="background:#3c4043;border:none;border-radius:8px;padding:4px 9px;font-size:12px;cursor:pointer;">Copy Summary</button>
+        <span>Live AI Conversation</span>
+        <div class="drawer-head-actions">
+          <button type="button" class="mini-btn" id="send-github-btn" title="Open pre-filled GitHub Boss Order Issue">→ GitHub Order</button>
+          <button type="button" class="mini-btn" id="clear-chat-btn">Clear</button>
+        </div>
       </div>
       <div class="drawer-body" id="transcript"></div>
-      <div class="chips">
-        <button type="button" class="chip" data-say="මේ සතියේ විස්තර කොහොමද?">Weekly Update</button>
-        <button type="button" class="chip" data-say="අපේ Expense Tracker app එක කොහොමද?">Expense App</button>
-        <button type="button" class="chip" data-say="අලුත් app idea එකක් කියන්න">Next Idea</button>
-        <button type="button" class="chip" data-say="සිතුමි design එක කොහොමද?">Design</button>
-        <button type="button" class="chip" data-say="රොෂාන් GitHub deploy හරිද?">GitHub</button>
+      <div class="target-note">
+        <span id="target-label">Talking to: Whole AI Team (Auto turn-taking)</span>
+        <button type="button" class="mini-btn" id="clear-target-btn" hidden>All Team</button>
       </div>
       <div class="drawer-input">
-        <input id="chat-input" type="text" placeholder="Message team (voice reply)..." />
+        <input id="chat-input" type="text" placeholder="ඕනෙම දෙයක් සිංහලෙන් හෝ English වලින් අහන්න..." />
         <button id="chat-send-btn" type="button">Send</button>
       </div>
     </aside>
   </main>
 
-  <div class="voice-note" id="voice-info">Checking free browser voice engine...</div>
-
-  <footer class="dock" aria-label="Call controls">
+  <footer class="dock">
     <div class="dock-left">
       <span id="clock">--:--</span>
       <span>|</span>
-      <span id="call-status">Ready to join</span>
+      <span id="status-text">Waiting for AI brain</span>
     </div>
     <div class="dock-center">
       <button id="mic-btn" type="button" class="ctrl">🎤 Speak</button>
       <button id="speaker-btn" type="button" class="ctrl active">🔊 Voice ON</button>
-      <button id="cc-btn" type="button" class="ctrl active">CC</button>
-      <button id="start-call-btn" type="button" class="ctrl primary">▶ Start Weekly Call</button>
-      <button id="end-call-btn" type="button" class="ctrl danger" title="Stop speaking / End call">■ End</button>
+      <button id="start-meeting-btn" type="button" class="ctrl primary">▶ Weekly Team Meeting</button>
+      <button id="stop-btn" type="button" class="ctrl danger">■ Stop</button>
     </div>
     <div class="dock-right">
       <button id="drawer-toggle-btn" type="button" class="ctrl active">💬 Chat</button>
     </div>
   </footer>
 
+  <!-- Free AI Brain Setup Dialog -->
+  <dialog id="brain-dialog" closedby="any" aria-labelledby="brain-dialog-title">
+    <div class="dlg-body">
+      <div class="dlg-head">
+        <h1 id="brain-dialog-title">🧠 Free AI Brain Connect කරන්න (Rs. 0)</h1>
+        <button type="button" id="close-brain-btn" class="mini-btn" aria-label="Close">✕</button>
+      </div>
+
+      <div class="help-box">
+        <strong>Credit Card ඕනේ නැහැ!</strong> පහළින් Free API Key එකක් අරන් මෙතන paste කරන්න:<br />
+        • <strong>Google Gemini (සිංහලට හොඳම!):</strong> <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> → Create API key<br />
+        • <strong>Groq (Fast Free):</strong> <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a><br />
+        • <strong>OpenRouter (Free Models):</strong> <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a><br />
+        <em>🔒 ආරක්ෂාව: ඔයාගේ key එක save වෙන්නේ ඔයාගේ browser එකේ (`localStorage`) විතරයි — GitHub එකට කවදාවත් යන්නේ නෑ!</em>
+      </div>
+
+      <div class="field">
+        <label for="provider-select">AI Provider (Rs. 0 Free Tier)</label>
+        <select id="provider-select">
+          <option value="gemini">Google Gemini (Best for Sinhala — Free)</option>
+          <option value="groq">Groq (Super Fast — Free)</option>
+          <option value="openrouter">OpenRouter (:free models)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="model-input">Model Name</label>
+        <input id="model-input" type="text" placeholder="gemini-2.5-flash" />
+      </div>
+
+      <div class="field">
+        <label for="api-key-input">Your Free API Key (Browser-only)</label>
+        <input id="api-key-input" type="password" autocomplete="off" placeholder="AIza... or gsk_... or sk-or-..." />
+      </div>
+
+      <div class="test-msg" id="test-msg"></div>
+
+      <div class="dlg-actions">
+        <button type="button" id="remove-key-btn" class="btn-ghost">Clear Key</button>
+        <button type="button" id="test-brain-btn" class="btn-ghost">Test Connection</button>
+        <button type="button" id="save-brain-btn" class="btn-save">Save & Connect</button>
+      </div>
+    </div>
+  </dialog>
+
   <script>
+    const CONFIG_KEY = 'ms_dev_ai_brain_v1';
+    const CHAT_KEY = 'ms_dev_ai_chat_v1';
+
+    const DEFAULT_MODELS = {
+      gemini: 'gemini-2.5-flash',
+      groq: 'llama-3.3-70b-versatile',
+      openrouter: 'meta-llama/llama-3.3-70b-instruct:free'
+    };
+
     const TEAM = [
-      { id: 'ceo', name: 'ඔයා (CEO)', role: 'MS Development Owner', avatar: 'MS', color: 'var(--b-ceo)', pitch: 1.0, rate: 1.0, isHuman: true },
+      { id: 'ceo', name: 'ඔයා (CEO)', role: 'MS Development Owner', avatar: 'MS', color: 'var(--b-ceo)', isHuman: true },
       { id: 'pm', name: 'නිමාලි (Nimali)', role: 'Project Manager', avatar: 'N', color: 'var(--b-pm)', pitch: 1.18, rate: 1.0, gender: 'female' },
       { id: 'researcher', name: 'කවිඳු (Kavindu)', role: 'Product Research', avatar: 'K', color: 'var(--b-res)', pitch: 0.92, rate: 1.03, gender: 'male' },
       { id: 'designer', name: 'සිතුමි (Sithumi)', role: 'UI/UX Designer', avatar: 'S', color: 'var(--b-des)', pitch: 1.28, rate: 1.02, gender: 'female' },
@@ -322,18 +411,31 @@
     ];
 
     const state = {
+      brain: loadJson(CONFIG_KEY, { provider: 'gemini', model: 'gemini-2.5-flash', apiKey: '' }),
+      history: loadJson(CHAT_KEY, []),
       muted: false,
       speakingId: null,
+      targetBotId: null,
+      busy: false,
       queue: [],
-      running: false,
-      transcript: [],
-      recognition: null,
+      runningQueue: false,
       listening: false,
+      recognition: null,
       voices: []
     };
 
     const $ = id => document.getElementById(id);
     const getMember = id => TEAM.find(m => m.id === id) || TEAM[1];
+
+    function loadJson(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch { return fallback; }
+    }
+    function saveJson(key, val) {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+    }
 
     function updateClock() {
       $('clock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -341,39 +443,27 @@
     updateClock();
     setInterval(updateClock, 15000);
 
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    function updateBrainUI() {
+      const ok = Boolean(state.brain.apiKey && state.brain.apiKey.trim());
+      $('brain-dot').classList.toggle('live', ok);
+      $('setup-banner').hidden = ok;
+      const btn = $('open-brain-btn');
+      if (ok) {
+        btn.textContent = `✓ ${state.brain.provider.toUpperCase()} Connected`;
+        btn.className = 'top-btn brain-on';
+        $('brain-subtitle').textContent = `Live AI: ${state.brain.model} (Browser-only key)`;
+        $('status-text').textContent = 'AI Team Online';
+      } else {
+        btn.textContent = '🧠 Connect Free AI Brain';
+        btn.className = 'top-btn brain-off';
+        $('brain-subtitle').textContent = 'Connect a free Gemini/Groq key to enable real AI replies';
+        $('status-text').textContent = 'Waiting for AI key';
+      }
     }
 
-    function playChime(freq = 500, duration = 0.07) {
-      if (state.muted) return;
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = freq;
-        gain.gain.setValueAtTime(0.04, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + duration);
-      } catch {}
-    }
-
+    // ---- Voices ----
     function loadVoices() {
       state.voices = 'speechSynthesis' in window ? speechSynthesis.getVoices() : [];
-      const lang = $('lang-select').value;
-      const si = state.voices.filter(v => v.lang.toLowerCase().startsWith('si')).length;
-      const en = state.voices.filter(v => v.lang.toLowerCase().startsWith('en')).length;
-      if (!('speechSynthesis' in window)) {
-        $('voice-info').textContent = '⚠ Voice Output unavailable in this browser.';
-      } else if (lang === 'si-LK' && si === 0) {
-        $('voice-info').textContent = `Rs. 0 Web Speech Engine • Voices: ${state.voices.length} (සිංහල voice නැතිනම් fallback voice එකෙන් කියවයි — Chrome English mode පැහැදිලියි).`;
-      } else {
-        $('voice-info').textContent = `✓ Rs. 0 Free Voice Engine ready • සිංහල: ${si} • English: ${en} • Open in Chrome for best mic + speakers.`;
-      }
     }
     if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = loadVoices;
     loadVoices();
@@ -385,177 +475,322 @@
       if (!pool.length) pool = state.voices.filter(v => v.lang.toLowerCase().startsWith('en'));
       if (!pool.length) pool = state.voices;
       if (member.gender === 'female') {
-        const f = pool.find(v => /female|zira|samantha|victoria|karen|veena/i.test(v.name));
-        if (f) return f;
-      } else if (member.gender === 'male') {
-        const m = pool.find(v => /male|david|daniel|mark|alex|rishi/i.test(v.name));
-        if (m) return m;
+        return pool.find(v => /female|zira|samantha|victoria|karen|veena/i.test(v.name)) || pool[0];
       }
-      return pool[0];
+      return pool.find(v => /male|david|daniel|mark|alex|rishi/i.test(v.name)) || pool[0];
     }
 
+    // ---- Render Tiles ----
     function renderGrid() {
-      $('tile-grid').innerHTML = TEAM.map(m => `
-        <button type="button" class="tile ${state.speakingId === m.id ? 'speaking' : ''}" data-call="${m.id}">
-          <div class="tile-wave" aria-hidden="true"><i></i><i></i><i></i></div>
-          <div class="avatar-wrap">
-            <div class="ring" style="border-color:${m.color}"></div>
-            <div class="avatar" style="background:${m.color}">${m.avatar}</div>
-          </div>
-          <div class="tile-role">${m.role}</div>
-          <div class="tile-name">${m.name}</div>
-        </button>
-      `).join('');
+      const grid = $('tile-grid');
+      grid.innerHTML = '';
+      TEAM.forEach(m => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const classes = ['tile'];
+        if (state.speakingId === m.id) classes.push('speaking');
+        if (state.targetBotId === m.id) classes.push('selected');
+        btn.className = classes.join(' ');
 
-      document.querySelectorAll('[data-call]').forEach(btn => {
+        const wave = document.createElement('div');
+        wave.className = 'tile-wave';
+        wave.setAttribute('aria-hidden', 'true');
+        wave.innerHTML = '<i></i><i></i><i></i>';
+
+        const wrap = document.createElement('div');
+        wrap.className = 'avatar-wrap';
+        const ring = document.createElement('div');
+        ring.className = 'ring';
+        ring.style.borderColor = m.color;
+        const av = document.createElement('div');
+        av.className = 'avatar';
+        av.style.background = m.color;
+        av.textContent = m.avatar;
+        wrap.append(ring, av);
+
+        const role = document.createElement('div');
+        role.className = 'tile-role';
+        role.textContent = m.role;
+
+        const name = document.createElement('div');
+        name.className = 'tile-name';
+        name.textContent = m.name;
+
+        btn.append(wave, wrap, role, name);
         btn.addEventListener('click', () => {
-          const id = btn.dataset.call;
-          if (id === 'ceo') { startListening(); return; }
-          const en = $('lang-select').value === 'en-US';
-          const lines = {
-            pm: en ? 'Yes Boss! Nimali reporting. Our MS Development team shipped Product number one already!' : 'ඔව් බොස්! නිමාලි කතා කරන්නේ. MS Development එකේ අපේ පළමු Product එක දැනටමත් හදලා ඉවරයි!',
-            researcher: en ? 'Hi Boss! Kavindu here. For Product number two, I suggest a Small Business Invoice Generator!' : 'ඔව් බොස්! කවිඳු කතා කරන්නේ. Product දෙවැනි එකට Small Business Invoice Generator හදන්න මම යෝජනා කරනවා.',
-            designer: en ? 'Sithumi speaking! Our Expense Tracker uses a clean dark and light responsive UI.' : 'සිතුමි කතා කරන්නේ බොස්! Phone සහ PC දෙකේම ලස්සන dark/light theme UI එකක් මම design කළා.',
-            developer: en ? 'Roshan here! All zero-cost HTML/JS code is ready in our GitHub repo and runs instantly.' : 'රොෂාන් කතා කරන්නේ බොස්! සතයක්වත් නොයන code ඔක්කොම GitHub repo එකේ ready!',
-            qa: en ? 'Tharindu reporting! Syntax checks passed and mobile layout is verified.' : 'තරිඳු කතා කරන්නේ බොස්! Bugs, mobile screen view, සහ CSV export ඔක්කොම check කළා.'
-          };
-          enqueue([{ botId: id, text: lines[id] }]);
+          if (m.id === 'ceo') { startListening(); return; }
+          state.targetBotId = state.targetBotId === m.id ? null : m.id;
+          updateTargetLabel();
+          renderGrid();
+          $('chat-input').focus();
         });
+        grid.appendChild(btn);
       });
     }
 
-    function logMsg(botId, text) {
-      const m = getMember(botId);
+    function updateTargetLabel() {
+      if (state.targetBotId) {
+        const m = getMember(state.targetBotId);
+        $('target-label').textContent = `Talking directly to: ${m.name}`;
+        $('clear-target-btn').hidden = false;
+      } else {
+        $('target-label').textContent = 'Talking to: Whole AI Team (Auto turn-taking)';
+        $('clear-target-btn').hidden = true;
+      }
+    }
+
+    function appendMessage(roleId, text, isError = false, save = true) {
       const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      state.transcript.push({ name: m.name, text, time });
-      const el = $('transcript');
+      const m = isError ? { name: 'System Error' } : getMember(roleId);
+      const box = $('transcript');
       const div = document.createElement('div');
-      div.className = `msg ${botId === 'ceo' ? 'ceo' : ''}`;
-      div.innerHTML = `<div class="msg-head"><strong>${escapeHtml(m.name)}</strong><span>${time}</span></div><div>${escapeHtml(text)}</div>`;
-      el.appendChild(div);
-      el.scrollTop = el.scrollHeight;
+      div.className = `msg ${roleId === 'ceo' ? 'ceo' : ''} ${isError ? 'err' : ''}`;
+      const head = document.createElement('div');
+      head.className = 'msg-head';
+      const strong = document.createElement('strong');
+      strong.textContent = m.name;
+      const span = document.createElement('span');
+      span.textContent = time;
+      head.append(strong, span);
+      const body = document.createElement('div');
+      body.textContent = text;
+      div.append(head, body);
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      if (save && !isError) {
+        state.history.push({ roleId, name: m.name, text, time });
+        if (state.history.length > 40) state.history = state.history.slice(-40);
+        saveJson(CHAT_KEY, state.history);
+      }
     }
 
-    function enqueue(items) {
-      state.queue.push(...items);
-      if (!state.running) runQueue();
+    function renderSavedHistory() {
+      $('transcript').innerHTML = '';
+      state.history.forEach(h => {
+        const box = $('transcript');
+        const div = document.createElement('div');
+        div.className = `msg ${h.roleId === 'ceo' ? 'ceo' : ''}`;
+        const head = document.createElement('div');
+        head.className = 'msg-head';
+        const strong = document.createElement('strong');
+        strong.textContent = h.name;
+        const span = document.createElement('span');
+        span.textContent = h.time || '';
+        head.append(strong, span);
+        const body = document.createElement('div');
+        body.textContent = h.text;
+        div.append(head, body);
+        box.appendChild(div);
+      });
+      $('transcript').scrollTop = $('transcript').scrollHeight;
     }
 
-    function stopAll() {
+    // ---- Speech Queue ----
+    function stopAllSpeech() {
       state.queue = [];
-      state.running = false;
+      state.runningQueue = false;
       state.speakingId = null;
       if ('speechSynthesis' in window) speechSynthesis.cancel();
-      $('call-status').textContent = 'Standing by';
       renderGrid();
     }
 
-    function runQueue() {
-      const item = state.queue.shift();
-      if (!item) {
-        state.running = false;
+    function enqueueSpeech(replies) {
+      state.queue.push(...replies);
+      if (!state.runningQueue) playNext();
+    }
+
+    function playNext() {
+      const next = state.queue.shift();
+      if (!next) {
+        state.runningQueue = false;
         state.speakingId = null;
-        $('call-status').textContent = 'In call • Ready';
+        $('status-text').textContent = state.brain.apiKey ? 'AI Team Online' : 'Waiting for AI key';
         renderGrid();
         return;
       }
-      state.running = true;
-      const m = getMember(item.botId);
+      state.runningQueue = true;
+      const m = getMember(next.botId);
       state.speakingId = m.id;
       $('cc-who').textContent = `${m.name} • ${m.role}`;
-      $('cc-text').textContent = item.text;
-      $('call-status').textContent = `${m.name.split(' ')[0]} speaking`;
-      logMsg(m.id, item.text);
+      $('cc-text').textContent = next.text;
+      $('status-text').textContent = `${m.name.split(' ')[0]} speaking...`;
+      appendMessage(m.id, next.text);
       renderGrid();
-      playChime(m.pitch * 440, 0.05);
 
       if (state.muted || !('speechSynthesis' in window)) {
-        setTimeout(runQueue, Math.min(3500, Math.max(1500, item.text.length * 36)));
+        setTimeout(playNext, Math.min(3500, Math.max(1200, next.text.length * 30)));
         return;
       }
-      const u = new SpeechSynthesisUtterance(item.text);
+      const u = new SpeechSynthesisUtterance(next.text);
       const lang = $('lang-select').value;
       const v = pickVoice(m, lang);
       if (v) { u.voice = v; u.lang = v.lang; }
       else { u.lang = lang; }
-      u.pitch = m.pitch;
-      u.rate = m.rate;
+      u.pitch = m.pitch || 1.0;
+      u.rate = m.rate || 1.0;
       let done = false;
-      const fin = () => { if (done) return; done = true; setTimeout(runQueue, 250); };
+      const fin = () => { if (done) return; done = true; setTimeout(playNext, 240); };
       u.onend = fin;
       u.onerror = fin;
       speechSynthesis.speak(u);
     }
 
-    function handleBoss(raw) {
-      const text = raw.trim();
-      if (!text) return;
-      stopAll();
-      logMsg('ceo', text);
-      $('cc-who').textContent = 'ඔයා (CEO)';
-      $('cc-text').textContent = text;
-      const lower = text.toLowerCase();
-      const en = $('lang-select').value === 'en-US';
-      let out = [];
-
-      if (/විස්තර|update|status|progress|සතිය/.test(lower)) {
-        out = en ? [
-          { botId: 'pm', text: 'This week at MS Development, we rebranded the company, built our Google Meet style voice room, and shipped Product number one: Daily Expense Tracker!' },
-          { botId: 'developer', text: 'Everything runs on GitHub with zero rupees cost. You can open the Expense Tracker right from the top bar.' },
-          { botId: 'researcher', text: 'Next week I recommend building Product number two: Small Business Invoice Generator!' }
-        ] : [
-          { botId: 'pm', text: 'බොස්, මේ සතියේ MS Development එකෙන් අපි Google Meet වගේ voice room එකයි, පළමු app එක වන Daily Expense Tracker එකයි හදලා ඉවර කළා!' },
-          { botId: 'developer', text: 'ඔක්කොම Rs. 0 stack එකෙන් GitHub එකේ ready. උඩ තියෙන Expense Tracker button එකෙන් දැන්ම බලන්න පුළුවන්.' },
-          { botId: 'researcher', text: 'ඊළඟ සතියට Invoice Generator එක හදමුද බොස්?' }
-        ];
-      } else if (/expense|වියදම්|tracker/.test(lower)) {
-        out = [{ botId: 'developer', text: en ? 'Daily Expense Tracker is complete! Income, expenses, category chart, CSV export, and offline storage are all live.' : 'Daily Expense Tracker app එක complete බොස්! වියදම්, ආදායම්, chart, CSV export ඔක්කොම offline වැඩ.' }];
-      } else if (/idea|අලුත්|invoice|habit|next/.test(lower)) {
-        out = [{ botId: 'researcher', text: en ? 'For our next release I recommend either Small Business Invoice Generator or Smart Habit Tracker. Say which one you like!' : 'ඊළඟ app එකට Small Business Invoice Generator හෝ Smart Habit Tracker හොඳම options බොස්!' }];
-      } else if (/design|සිතුමි|sithumi|ui/.test(lower)) {
-        out = [{ botId: 'designer', text: en ? 'Every app we build supports mobile phones, dark and light modes, and Sinhala plus English labels.' : 'අපේ හැම app එකක්ම phone එකටත් PC එකටත් ගැළපෙන, dark/light theme clean design එකකින් හදනවා බොස්.' }];
-      } else if (/github|deploy|push|live|රොෂාන්/.test(lower)) {
-        out = [{ botId: 'developer', text: en ? 'All code lives inside mmpoddas/Company on GitHub. Ready for continuous zero-cost updates!' : 'හැම code එකක්ම mmpoddas/Company GitHub repo එකේ තියෙන්නේ බොස්!' }];
-      } else if (/test|qa|bug|තරිඳු/.test(lower)) {
-        out = [{ botId: 'qa', text: en ? 'Syntax checks and mobile responsiveness passed with zero errors!' : 'Syntax checks සහ mobile layout ඔක්කොම කිසිම error එකක් නැතුව pass වුණා බොස්!' }];
-      } else {
-        out = [
-          { botId: 'pm', text: en ? `Got it Boss: "${text}". I logged it for the MS Development team.` : `හරි බොස්, "${text}" කියන එක මම සටහන් කරගත්තා.` },
-          { botId: 'developer', text: en ? 'Ask for weekly update, next idea, design, or Expense Tracker status anytime!' : 'Weekly update, next idea, design, හෝ Expense Tracker ගැන ඕනෙම දෙයක් අහන්න බොස්!' }
-        ];
-      }
-      enqueue(out);
+    // ---- Real AI API Calls ----
+    function buildSystemPrompt() {
+      const langName = $('lang-select').value === 'en-US' ? 'English' : 'natural spoken Sinhala (with short English tech terms where helpful)';
+      const focusLine = state.targetBotId
+        ? `The Owner clicked directly on "${state.targetBotId}" (${getMember(state.targetBotId).name}). Make that bot answer first (and optionally add 1 teammate only if truly useful).`
+        : 'Pick 1 to 3 MOST relevant bots to respond naturally to the Owner, building on each other like a real smart software startup team meeting.';
+      return [
+        'You are the REAL multi-agent AI team of "MS Development", a Rs. 0 (zero-budget) software company owned by the user (CEO).',
+        'Company facts:',
+        '- Repo: https://github.com/mmpoddas/Company (GitHub Pages live, GitHub Actions QA bot active).',
+        '- Already built: Product #1 Daily Expense Tracker (/products/expense-tracker/) — offline localStorage, CSV export, charts, dark/light theme.',
+        '- Budget policy: Strictly Rs. 0 / free stack (GitHub Pages, PWA, localStorage, free tiers).',
+        '- Team members:',
+        '  * pm = නිමාලි (Nimali) — Project Manager & meeting lead',
+        '  * researcher = කවිඳු (Kavindu) — Product Researcher & idea strategist',
+        '  * designer = සිතුමි (Sithumi) — UI/UX Designer (mobile-first, Sinhala/English)',
+        '  * developer = රොෂාන් (Roshan) — Software Developer (builds code on GitHub)',
+        '  * qa = තරිඳු (Tharindu) — QA & Security Tester (runs GitHub Actions checks)',
+        'Behavior rules:',
+        `- Reply in ${langName}.`,
+        '- ACTUALLY think about and answer the Owner’s real message. NEVER repeat what they said back as a filler template.',
+        '- Keep each bot reply concise, sharp, natural, and actionable (2-3 short sentences per bot).',
+        '- If the Owner asks to build/update an app, explain concretely what each role will do and mention sending the order via GitHub Issues (→ GitHub Order) or Antigravity.',
+        `- ${focusLine}`,
+        'Output ONLY valid JSON with no markdown commentary outside JSON:',
+        '{"replies":[{"botId":"pm","text":"..."},{"botId":"developer","text":"..."}]}',
+        'Allowed botId values: pm, researcher, designer, developer, qa.'
+      ].join('\n');
     }
 
-    $('start-call-btn').addEventListener('click', () => {
-      stopAll();
-      const en = $('lang-select').value === 'en-US';
-      $('call-status').textContent = 'LIVE Weekly Meeting';
-      enqueue(en ? [
-        { botId: 'pm', text: 'Welcome to the MS Development weekly meeting Boss! Everyone is connected on voice.' },
-        { botId: 'developer', text: 'Product number one, Daily Expense Tracker, is built and ready in the repo!' },
-        { botId: 'designer', text: 'Mobile-first dark and light theme UI is finished.' },
-        { botId: 'qa', text: 'All checks passed. Zero external costs.' },
-        { botId: 'researcher', text: 'Whenever you are ready, pick Product number two and our AI subagents will build it autonomously!' }
-      ] : [
-        { botId: 'pm', text: 'MS Development Weekly Voice Meeting එකට සාදරයෙන් පිළිගන්නවා බොස්! කණ්ඩායමම ready.' },
-        { botId: 'developer', text: 'අපේ පළමු app එක, Daily Expense Tracker, ස්වයංක්‍රීයව හදලා ඉවරයි!' },
-        { botId: 'designer', text: 'Phone එකට සහ PC එකට ලස්සන dark/light theme UI එක ready.' },
-        { botId: 'qa', text: 'Checks ඔක්කොම pass වුණා. වියදම බින්දුවයි!' },
-        { botId: 'researcher', text: 'බොස් කැමති නම් ඊළඟ app එක කියන්න — අපේ subagents ලා තනියම හදලා දෙයි!' }
-      ]);
-    });
+    function formatConversationForPrompt(userText) {
+      const recent = state.history.slice(-14).map(h => `${h.name}: ${h.text}`).join('\n');
+      return `${recent ? `Previous conversation:\n${recent}\n\n` : ''}Owner (CEO) says now:\n${userText}`;
+    }
 
+    async function callProvider(brain, systemPrompt, userPrompt) {
+      const key = (brain.apiKey || '').trim();
+      const model = (brain.model || DEFAULT_MODELS[brain.provider]).trim();
+      if (!key) throw new Error('NO_KEY');
+
+      if (brain.provider === 'gemini') {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': key
+          },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+            generationConfig: {
+              temperature: 0.7,
+              responseMimeType: 'application/json'
+            }
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error?.message || `Gemini HTTP ${res.status}`);
+        }
+        return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      }
+
+      const url = brain.provider === 'groq'
+        ? 'https://api.groq.com/openai/v1/chat/completions'
+        : 'https://openrouter.ai/api/v1/chat/completions';
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${key}`
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt }
+          ],
+          temperature: 0.7
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error?.message || `${brain.provider} HTTP ${res.status}`);
+      }
+      return data.choices?.[0]?.message?.content || '';
+    }
+
+    function parseTeamReplies(raw) {
+      const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+      const start = cleaned.indexOf('{');
+      const end = cleaned.lastIndexOf('}');
+      if (start !== -1 && end > start) {
+        const parsed = JSON.parse(cleaned.slice(start, end + 1));
+        if (Array.isArray(parsed.replies) && parsed.replies.length) {
+          const valid = new Set(['pm', 'researcher', 'designer', 'developer', 'qa']);
+          return parsed.replies
+            .filter(r => r && typeof r.text === 'string' && r.text.trim())
+            .map(r => ({ botId: valid.has(r.botId) ? r.botId : 'pm', text: r.text.trim() }));
+        }
+      }
+      return [{ botId: state.targetBotId || 'pm', text: cleaned || 'සමාවෙන්න, පිළිතුර සැකසීමේ ගැටළුවක් ආවා.' }];
+    }
+
+    async function askRealAITeam(userText) {
+      const text = userText.trim();
+      if (!text || state.busy) return;
+      if (!state.brain.apiKey || !state.brain.apiKey.trim()) {
+        openBrainDialog();
+        return;
+      }
+
+      stopAllSpeech();
+      appendMessage('ceo', text);
+      $('cc-who').textContent = 'ඔයා (CEO)';
+      $('cc-text').textContent = text;
+      state.busy = true;
+      $('chat-send-btn').disabled = true;
+      $('status-text').textContent = 'AI Team thinking...';
+
+      try {
+        const raw = await callProvider(
+          state.brain,
+          buildSystemPrompt(),
+          formatConversationForPrompt(text)
+        );
+        const replies = parseTeamReplies(raw);
+        enqueueSpeech(replies);
+      } catch (err) {
+        const msg = err.message === 'NO_KEY'
+          ? 'Free AI Key එකක් connect කරලා නැහැ.'
+          : `AI Brain error: ${err.message}`;
+        appendMessage('pm', msg, true, false);
+        $('cc-who').textContent = '⚠ Connection Error';
+        $('cc-text').textContent = msg;
+        $('status-text').textContent = 'Check AI Key';
+      } finally {
+        state.busy = false;
+        $('chat-send-btn').disabled = false;
+      }
+    }
+
+    // ---- Mic ----
     function startListening() {
+      if (!state.brain.apiKey) { openBrainDialog(); return; }
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) {
         $('cc-who').textContent = '⚠ Mic Unavailable';
-        $('cc-text').textContent = 'Chrome browser එකෙන් open කරන්න, නැත්නම් Chat panel එකේ type කරන්න — Bots ලා voice එකෙන්ම උත්තර දෙයි!';
+        $('cc-text').textContent = 'Chrome browser එකෙන් open කරන්න, නැත්නම් Chat box එකේ type කරන්න!';
         $('chat-input').focus();
         return;
       }
       if (state.listening && state.recognition) { state.recognition.stop(); return; }
-      stopAll();
+      stopAllSpeech();
       const rec = new SR();
       rec.lang = $('lang-select').value;
       rec.interimResults = true;
@@ -566,7 +801,6 @@
         $('mic-btn').textContent = '🛑 Listening...';
         $('cc-who').textContent = '🎤 ඔයා (CEO) කතා කරන්න...';
         $('cc-text').textContent = '...';
-        playChime(640, 0.08);
       };
       rec.onresult = (e) => {
         let finalStr = '', interim = '';
@@ -575,11 +809,11 @@
           else interim += e.results[i][0].transcript;
         }
         $('cc-text').textContent = finalStr || interim || '...';
-        if (finalStr.trim()) handleBoss(finalStr);
+        if (finalStr.trim()) askRealAITeam(finalStr);
       };
       rec.onerror = (e) => {
-        $('cc-who').textContent = '⚠ Mic Notice';
-        $('cc-text').textContent = `Mic error (${e.error}). Phone/PC Chrome එකෙන් allow mic දෙන්න, නැත්නම් Chat box එකේ type කරන්න.`;
+        $('cc-who').textContent = '⚠ Mic Error';
+        $('cc-text').textContent = `Mic error (${e.error}). Chrome mic permission check කරන්න, නැත්නම් chat box එකේ type කරන්න.`;
       };
       rec.onend = () => {
         state.listening = false;
@@ -589,43 +823,122 @@
       try { rec.start(); } catch {}
     }
 
+    // ---- Dialog ----
+    const dlg = $('brain-dialog');
+    function openBrainDialog() {
+      $('provider-select').value = state.brain.provider || 'gemini';
+      $('model-input').value = state.brain.model || DEFAULT_MODELS[state.brain.provider || 'gemini'];
+      $('api-key-input').value = state.brain.apiKey || '';
+      $('test-msg').textContent = '';
+      dlg.showModal();
+    }
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = (e) => {
+        const r = dlg.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let down = false;
+      dlg.addEventListener('pointerdown', e => { down = outside(e); });
+      dlg.addEventListener('pointerup', e => { if (down && outside(e)) dlg.close(); });
+    }
+    $('open-brain-btn').addEventListener('click', openBrainDialog);
+    $('banner-connect-btn').addEventListener('click', openBrainDialog);
+    $('close-brain-btn').addEventListener('click', () => dlg.close());
+    $('provider-select').addEventListener('change', () => {
+      $('model-input').value = DEFAULT_MODELS[$('provider-select').value];
+    });
+    $('test-brain-btn').addEventListener('click', async () => {
+      const probe = {
+        provider: $('provider-select').value,
+        model: $('model-input').value.trim() || DEFAULT_MODELS[$('provider-select').value],
+        apiKey: $('api-key-input').value.trim()
+      };
+      $('test-msg').style.color = 'var(--muted)';
+      $('test-msg').textContent = 'Testing connection...';
+      try {
+        const out = await callProvider(
+          probe,
+          'Reply with JSON only: {"ok":true,"reply":"Connected!"}',
+          'Say Connected'
+        );
+        $('test-msg').style.color = 'var(--green)';
+        $('test-msg').textContent = `✓ Success! AI replied: ${out.slice(0, 80)}`;
+      } catch (e) {
+        $('test-msg').style.color = '#fca5a5';
+        $('test-msg').textContent = `✕ Failed: ${e.message}`;
+      }
+    });
+    $('save-brain-btn').addEventListener('click', () => {
+      state.brain = {
+        provider: $('provider-select').value,
+        model: $('model-input').value.trim() || DEFAULT_MODELS[$('provider-select').value],
+        apiKey: $('api-key-input').value.trim()
+      };
+      saveJson(CONFIG_KEY, state.brain);
+      updateBrainUI();
+      dlg.close();
+    });
+    $('remove-key-btn').addEventListener('click', () => {
+      state.brain = { provider: 'gemini', model: DEFAULT_MODELS.gemini, apiKey: '' };
+      saveJson(CONFIG_KEY, state.brain);
+      $('api-key-input').value = '';
+      updateBrainUI();
+      $('test-msg').style.color = 'var(--muted)';
+      $('test-msg').textContent = 'Key cleared from this browser.';
+    });
+
+    // ---- Controls ----
     $('mic-btn').addEventListener('click', startListening);
-    $('end-call-btn').addEventListener('click', stopAll);
+    $('stop-btn').addEventListener('click', stopAllSpeech);
     $('speaker-btn').addEventListener('click', () => {
       state.muted = !state.muted;
       $('speaker-btn').textContent = state.muted ? '🔇 Muted' : '🔊 Voice ON';
       $('speaker-btn').classList.toggle('active', !state.muted);
       if (state.muted && 'speechSynthesis' in window) speechSynthesis.cancel();
     });
-    $('cc-btn').addEventListener('click', () => {
-      const bar = $('cc-bar');
-      bar.hidden = !bar.hidden;
-      $('cc-btn').classList.toggle('active', !bar.hidden);
-    });
     $('drawer-toggle-btn').addEventListener('click', () => {
-      const drawer = $('chat-drawer');
-      drawer.hidden = !drawer.hidden;
-      $('main-layout').classList.toggle('drawer-open', !drawer.hidden);
-      $('drawer-toggle-btn').classList.toggle('active', !drawer.hidden);
+      const d = $('chat-drawer');
+      d.hidden = !d.hidden;
+      $('main-layout').classList.toggle('drawer-open', !d.hidden);
+      $('drawer-toggle-btn').classList.toggle('active', !d.hidden);
     });
-    $('lang-select').addEventListener('change', loadVoices);
+    $('clear-target-btn').addEventListener('click', () => {
+      state.targetBotId = null;
+      updateTargetLabel();
+      renderGrid();
+    });
+    $('start-meeting-btn').addEventListener('click', () => {
+      state.targetBotId = null;
+      updateTargetLabel();
+      renderGrid();
+      askRealAITeam(
+        $('lang-select').value === 'en-US'
+          ? 'Start our MS Development weekly team meeting. Give a brief real status update on our Rs. 0 apps and suggest 1 next concrete step for me to approve.'
+          : 'MS Development weekly team meeting එක පටන් ගමු. අපේ දැනට තියෙන Rs. 0 apps ගැන කෙටි සැබෑ update එකක් දීලා ඊළඟට හදන්න හොඳම දේ යෝජනා කරන්න.'
+      );
+    });
     $('chat-send-btn').addEventListener('click', () => {
-      const v = $('chat-input').value; $('chat-input').value = ''; handleBoss(v);
+      const v = $('chat-input').value; $('chat-input').value = ''; askRealAITeam(v);
     });
     $('chat-input').addEventListener('keydown', e => {
-      if (e.key === 'Enter') { const v = $('chat-input').value; $('chat-input').value = ''; handleBoss(v); }
+      if (e.key === 'Enter') { const v = $('chat-input').value; $('chat-input').value = ''; askRealAITeam(v); }
     });
-    document.querySelectorAll('[data-say]').forEach(c => c.addEventListener('click', () => handleBoss(c.dataset.say)));
-    $('copy-summary-btn').addEventListener('click', async () => {
-      const txt = state.transcript.map(t => `${t.name} [${t.time}]: ${t.text}`).join('\n') || 'No messages yet.';
-      try {
-        await navigator.clipboard.writeText(`MS Development Meet Transcript:\n${txt}`);
-        $('copy-summary-btn').textContent = '✓ Copied';
-        setTimeout(() => $('copy-summary-btn').textContent = 'Copy Summary', 1500);
-      } catch {}
+    $('clear-chat-btn').addEventListener('click', () => {
+      state.history = [];
+      saveJson(CHAT_KEY, []);
+      $('transcript').innerHTML = '';
+    });
+    $('send-github-btn').addEventListener('click', () => {
+      const recent = state.history.slice(-10).map(h => `- **${h.name}**: ${h.text}`).join('\n');
+      const title = encodeURIComponent('[AI Task] Meeting Decision / Build Request');
+      const body = encodeURIComponent(`### Latest MS Development AI Team Discussion\n\n${recent || '(No discussion yet)'}\n\nPlease build/update this using Rs. 0 stack and open a PR for Owner approval.`);
+      window.open(`https://github.com/mmpoddas/Company/issues/new?labels=ai-task&title=${title}&body=${body}`, '_blank', 'noopener');
     });
 
+    updateBrainUI();
+    updateTargetLabel();
     renderGrid();
+    renderSavedHistory();
   </script>
 </body>
 </html>
