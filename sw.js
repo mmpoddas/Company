@@ -1,11 +1,13 @@
 // MS Development OS — Service Worker (network-first for live updates + offline cache)
-const CACHE_NAME = 'msdev-os-v1';
+const CACHE_NAME = 'msdev-os-v2';
 const CORE_ASSETS = [
   './',
   './index.html',
   './dashboard/index.html',
   './boardroom/index.html',
   './shared/msdev-store.js',
+  './shared/firebase-config.js',
+  './shared/msdev-firebase.js',
   './products/expense-tracker/index.html',
   './products/gpa-calculator/index.html',
   './manifest.webmanifest',

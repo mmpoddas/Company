@@ -75,8 +75,12 @@ jobs:
 
       - name: Check for accidental secrets
         run: |
-          if grep -rnE "(sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,})" --exclude-dir=.git --exclude-dir=.github . ; then
-            echo "ERROR: Possible secret detected!"
+          if grep -rnE "(sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})" --exclude-dir=.git --exclude-dir=.github . ; then
+            echo "ERROR: Possible secret token detected!"
             exit 1
           fi
-          echo "Secret scan clean."
+          if grep -rnE "AIza[0-9A-Za-z_-]{20,}" --exclude-dir=.git --exclude-dir=.github --exclude=firebase-config.js . ; then
+            echo "ERROR: Possible private Google/Gemini API key detected outside public firebase-config.js!"
+            exit 1
+          fi
+          echo "Secret scan clean (public shared/firebase-config.js allowed for Firebase Web App)."

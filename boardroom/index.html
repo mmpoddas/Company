@@ -235,6 +235,7 @@
       </div>
     </div>
     <div class="top-right">
+      <button type="button" id="cloud-btn" class="top-btn brain-off">🔐 Owner Login</button>
       <button type="button" id="open-brain-btn" class="top-btn brain-off">🧠 Connect Free AI</button>
       <select id="lang-select" aria-label="Voice & Reply Language">
         <option value="si-LK">සිංහල (si-LK)</option>
@@ -371,6 +372,8 @@
   </dialog>
 
   <script src="../shared/msdev-store.js"></script>
+  <script src="../shared/firebase-config.js"></script>
+  <script src="../shared/msdev-firebase.js"></script>
   <script>
     const Store = window.MSDevStore;
     const $ = id => document.getElementById(id);
@@ -934,6 +937,35 @@
       }
       window.open(Store.buildGitHubIssueUrl(title, body), '_blank', 'noopener');
     });
+
+    const Cloud = window.MSDevCloud;
+    function updateCloudPill(cs) {
+      if (!cs) return;
+      const btn = $('cloud-btn');
+      if (cs.status === 'synced') {
+        btn.textContent = '☁ Synced';
+        btn.className = 'top-btn brain-on';
+      } else if (cs.status === 'syncing' || cs.status === 'signing_in') {
+        btn.textContent = '☁ Syncing...';
+        btn.className = 'top-btn';
+      } else if (cs.status === 'denied' || cs.status === 'error') {
+        btn.textContent = '⚠ Cloud';
+        btn.className = 'top-btn brain-off';
+      } else {
+        btn.textContent = '🔐 Owner Login';
+        btn.className = 'top-btn brain-off';
+      }
+      btn.title = cs.error || (cs.authorized ? `Cloud Synced: ${cs.user?.email || ''}` : 'Sign in with Google to sync Phone ↔ PC');
+    }
+    $('cloud-btn').addEventListener('click', () => {
+      const cs = Cloud?.getState();
+      if (cs?.authorized) {
+        location.href = '../dashboard/index.html';
+      } else {
+        Cloud?.signInWithGoogle();
+      }
+    });
+    if (Cloud) Cloud.subscribe(updateCloudPill);
 
     Store.subscribe(() => {
       syncHeaderAndMeta();

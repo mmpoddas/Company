@@ -359,11 +359,36 @@
     return fresh;
   }
 
-  function saveState(state) {
-    state.updatedAt = nowISO();
+  function saveState(state, opts = {}) {
+    if (!opts.preserveUpdatedAt) state.updatedAt = nowISO();
     localStorage.setItem(OS_KEY, JSON.stringify(state));
-    notify('state');
+    notify(opts.remote ? 'remote' : 'state');
     return state;
+  }
+
+  function applyRemoteState(remoteState) {
+    if (!remoteState || typeof remoteState !== 'object' || !Array.isArray(remoteState.bots) || !Array.isArray(remoteState.tasks)) {
+      return null;
+    }
+    const merged = {
+      version: Number(remoteState.version || 1),
+      updatedAt: remoteState.updatedAt || nowISO(),
+      company: remoteState.company || defaultState().company,
+      bots: remoteState.bots,
+      memory: Array.isArray(remoteState.memory) ? remoteState.memory : [],
+      activeMeeting: remoteState.activeMeeting || defaultState().activeMeeting,
+      meetings: Array.isArray(remoteState.meetings) ? remoteState.meetings : [],
+      deliverables: Array.isArray(remoteState.deliverables) ? remoteState.deliverables : [],
+      tasks: remoteState.tasks,
+      activity: Array.isArray(remoteState.activity) ? remoteState.activity : []
+    };
+    const defBots = defaultState().bots;
+    defBots.forEach(db => {
+      if (!merged.bots.some(b => b.id === db.id)) merged.bots.push(db);
+    });
+    merged.company.repoUrl = 'https://github.com/mmpoddas/Company';
+    merged.company.liveUrl = 'https://mmpoddas.github.io/Company/';
+    return saveState(merged, { remote: true, preserveUpdatedAt: true });
   }
 
   const listeners = new Set();
@@ -1088,6 +1113,7 @@
     slugifyTitle,
     loadState,
     saveState,
+    applyRemoteState,
     subscribe,
     logActivity,
     getBot,

@@ -213,6 +213,7 @@
         </div>
       </div>
       <div class="header-actions">
+        <button id="cloud-btn" type="button" class="btn brain-off">🔐 Owner Login</button>
         <button id="brain-btn" type="button" class="btn brain-off">🧠 Connect Free AI</button>
         <a class="btn btn-primary" href="../boardroom/index.html">🎥 Live AI Meeting Room</a>
         <button id="run-all-btn" type="button" class="btn btn-success">⚡ වැඩ ටික Run කරන්න</button>
@@ -398,13 +399,27 @@
         <div class="card">
           <div class="row">
             <h2 class="section-title">🔐 Real Admin Login & Cloud DB</h2>
-            <span class="badge st-review">Not Connected Yet</span>
+            <span class="badge st-review" id="cloud-status-badge">Signed Out</span>
           </div>
           <p class="sub">
-            Public website එකක fake hardcoded password එකක් (<code>admin/1234</code>) දැමීම ආරක්ෂිත නැත!
-            ඇත්ත <strong>Admin Login (Firebase Auth)</strong> + <strong>Cloud Database (Firestore)</strong> Phone ↔ PC auto-sync එකක් <strong>Rs. 0 Starter Tier</strong> එකෙන් connect කරන්න, Antigravity chat එකේ <strong>Google Cloud</strong> plugin card එක Connect කරලා මට message එකක් එවන්න!
+            Firebase <strong>Spark Free Plan (Rs. 0)</strong> project: <code>ms-dev-os-2026</code> (Standard Firestore, <code>asia-south1</code>).
+            Only verified Owner Gmail (<code>mithishadilhara2007@gmail.com</code>) can read/write Cloud data — Phone ↔ PC auto-syncs instantly!
+            <br /><strong>Safety:</strong> Gemini/Groq API keys සහ GitHub Token කවදාවත් Cloud DB එකට save වෙන්නේ නැහැ.
           </p>
-          <div class="muted">Current storage mode: Browser <code>localStorage</code> (device-only, safe backup via JSON export).</div>
+          <div class="row" style="justify-content:flex-start;gap:10px;" id="cloud-user-box" hidden>
+            <img id="cloud-user-photo" alt="" style="width:32px;height:32px;border-radius:50%;border:1px solid var(--border);" hidden />
+            <div>
+              <div style="font-size:13px;font-weight:700;" id="cloud-user-name">Owner</div>
+              <div class="muted" id="cloud-user-email"></div>
+            </div>
+          </div>
+          <div class="row" style="justify-content:flex-start;">
+            <button type="button" id="cloud-login-btn" class="btn btn-primary btn-sm">🔐 Google Sign-In (Owner)</button>
+            <button type="button" id="cloud-logout-btn" class="btn btn-sm" hidden>Sign Out</button>
+            <button type="button" id="cloud-push-btn" class="btn btn-sm" hidden>⬆ Push Local → Cloud</button>
+            <button type="button" id="cloud-pull-btn" class="btn btn-sm" hidden>⬇ Pull Cloud → Local</button>
+          </div>
+          <div class="muted" id="cloud-sync-msg">Current mode: Local browser storage (Sign in with Google to enable Phone ↔ PC Cloud Sync).</div>
           <hr style="border:none;border-top:1px solid var(--border);margin:6px 0;" />
           <h3 style="margin:0;font-size:13px;">⚠️ Reset Company Data</h3>
           <p class="sub">Local browser data reset කරලා default MS Development state එකට ගන්න (API Key එක erase වෙන්නේ නැත).</p>
@@ -1301,7 +1316,7 @@
       },
       {
         title: 'AI Team Room',
-        sinhala: 'Bots 5 දෙනා එක්ක Voice Meeting',
+        sinhala: 'Bots 8 දෙනා එක්ක Voice Meeting',
         tag: 'LIVE • Connected OS',
         desc: 'Real Gemini/Groq/OpenRouter AI brain, voice chat, persistent memory, End & Do Work.',
         href: '../boardroom/index.html',
@@ -1466,6 +1481,79 @@
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('../sw.js').catch(() => {});
     }
+
+    // ---- Firebase Auth (Real Owner Login) & Cloud Firestore Sync ----
+    const Cloud = window.MSDevCloud;
+    function updateCloudUI(cs) {
+      if (!cs) return;
+      const hdr = $('cloud-btn');
+      const badge = $('cloud-status-badge');
+      const userBox = $('cloud-user-box');
+      const photo = $('cloud-user-photo');
+      const msg = $('cloud-sync-msg');
+      const loginBtn = $('cloud-login-btn');
+      const logoutBtn = $('cloud-logout-btn');
+      const pushBtn = $('cloud-push-btn');
+      const pullBtn = $('cloud-pull-btn');
+
+      const map = {
+        signed_out: { hdr: '🔐 Owner Login', hdrCls: 'btn brain-off', badge: 'Signed Out', badgeCls: 'badge st-review', text: 'Current mode: Local browser storage (Google Sign-In කළාම Phone ↔ PC auto-sync වේ).' },
+        signing_in: { hdr: '⏳ Signing in...', hdrCls: 'btn', badge: 'Signing In...', badgeCls: 'badge st-working', text: 'Google account verify කරමින් පවතී...' },
+        syncing: { hdr: '☁ Syncing...', hdrCls: 'btn', badge: 'Syncing...', badgeCls: 'badge st-working', text: 'Cloud Firestore සමඟ data sync කරමින් පවතී...' },
+        synced: { hdr: '☁ Synced', hdrCls: 'btn brain-on', badge: '✓ Cloud Synced', badgeCls: 'badge st-done', text: `Live Cloud Sync ACTIVE (ms-dev-os-2026) • Last sync: ${cs.lastSyncedAt ? new Date(cs.lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'just now'}` },
+        offline: { hdr: '☁ Offline', hdrCls: 'btn brain-off', badge: 'Offline', badgeCls: 'badge st-review', text: cs.error || 'Offline — local changes browser එකේ safe.' },
+        denied: { hdr: '⛔ Owner Only', hdrCls: 'btn btn-danger', badge: 'Access Denied', badgeCls: 'badge st-review', text: cs.error || 'Access denied: Owner Gmail only.' },
+        error: { hdr: '⚠ Sync Issue', hdrCls: 'btn brain-off', badge: 'Sync Error', badgeCls: 'badge st-review', text: cs.error || 'Cloud sync error.' }
+      };
+      const uiState = map[cs.status] || map.signed_out;
+      hdr.textContent = uiState.hdr;
+      hdr.className = uiState.hdrCls;
+      badge.textContent = uiState.badge;
+      badge.className = uiState.badgeCls;
+      msg.textContent = uiState.text;
+      msg.style.color = (cs.status === 'error' || cs.status === 'denied') ? 'var(--danger)' : (cs.status === 'synced' ? 'var(--success)' : 'var(--muted)');
+
+      const signedIn = Boolean(cs.authorized && cs.user);
+      loginBtn.hidden = signedIn;
+      logoutBtn.hidden = !signedIn;
+      pushBtn.hidden = !signedIn;
+      pullBtn.hidden = !signedIn;
+      userBox.hidden = !signedIn;
+      if (signedIn) {
+        $('cloud-user-name').textContent = cs.user.displayName || 'MS Development Owner';
+        $('cloud-user-email').textContent = `${cs.user.email} (Verified Admin)`;
+        if (cs.user.photoURL) {
+          photo.src = cs.user.photoURL;
+          photo.hidden = false;
+        } else {
+          photo.hidden = true;
+        }
+      }
+    }
+    $('cloud-btn').addEventListener('click', () => {
+      const cs = Cloud?.getState();
+      if (cs?.authorized) {
+        selectTab($('tab-settings'), true);
+      } else {
+        Cloud?.signInWithGoogle();
+      }
+    });
+    $('cloud-login-btn').addEventListener('click', () => Cloud?.signInWithGoogle());
+    $('cloud-logout-btn').addEventListener('click', async () => {
+      await Cloud?.signOutOwner();
+      toast('Signed out. Local browser copy stays safe.');
+    });
+    $('cloud-push-btn').addEventListener('click', async () => {
+      toast('⬆ Pushing local data to Firestore...');
+      const ok = await Cloud?.pushLocalNow(true);
+      toast(ok ? '✓ Local → Cloud synced!' : '⚠ Push failed — check status message.');
+    });
+    $('cloud-pull-btn').addEventListener('click', async () => {
+      toast('⬇ Pulling latest data from Firestore...');
+      const ok = await Cloud?.pullRemoteNow();
+      toast(ok ? '✓ Cloud → Local synced!' : '⚠ Pull failed — check status message.');
+    });
+    if (Cloud) Cloud.subscribe(updateCloudUI);
 
     Store.subscribe(() => { updateGitHubUI(); renderAll(); });
     updateGitHubUI();

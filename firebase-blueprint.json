@@ -1,0 +1,71 @@
+{
+  "projectId": "ms-dev-os-2026",
+  "plan": "Spark Free Plan (Rs. 0)",
+  "firestoreEdition": "STANDARD",
+  "databaseId": "(default)",
+  "ownerEmail": "mithishadilhara2007@gmail.com",
+  "securityPrinciple": "Strictly single-owner private workspace. Only authenticated Google user matching both path {uid} and verified ownerEmail may read or write. Zero client secrets (Gemini/Groq/OpenRouter keys, GitHub PATs) are ever stored in Firestore.",
+  "entities": {
+    "CompanyCoreState": {
+      "description": "Main synced workspace state for MS Development OS (excluding meetings archive and deliverable payloads so the doc always stays well below 1 MiB).",
+      "properties": {
+        "version": { "type": "number" },
+        "updatedAt": { "type": "string" },
+        "updatedBy": { "type": "string" },
+        "ownerEmail": { "type": "string" },
+        "company": { "type": "object" },
+        "bots": { "type": "array" },
+        "memory": { "type": "array" },
+        "activeMeeting": { "type": "object" },
+        "tasks": { "type": "array" },
+        "activity": { "type": "array" }
+      },
+      "required": ["version", "updatedAt", "ownerEmail", "company", "bots", "tasks"]
+    },
+    "MeetingArchive": {
+      "description": "Ended AI team meeting archive record with summary, decisions, created task IDs, and transcript.",
+      "properties": {
+        "id": { "type": "string" },
+        "number": { "type": "number" },
+        "date": { "type": "string" },
+        "topic": { "type": "string" },
+        "status": { "type": "string" },
+        "summary": { "type": "string" },
+        "decisions": { "type": "array" },
+        "createdTaskIds": { "type": "array" },
+        "transcript": { "type": "array" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "number", "date", "topic", "status"]
+    },
+    "Deliverable": {
+      "description": "Bot-generated output (Markdown plan, design spec, QA checklist, or HTML app prototype) awaiting or granted Owner approval.",
+      "properties": {
+        "id": { "type": "string" },
+        "taskId": { "type": "string" },
+        "botId": { "type": "string" },
+        "title": { "type": "string" },
+        "type": { "type": "string" },
+        "content": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "approved": { "type": "boolean" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "taskId", "botId", "title", "type", "content", "approved"]
+    }
+  },
+  "firestore": {
+    "/owners/{uid}/company/core": {
+      "schema": "CompanyCoreState",
+      "description": "Single core OS state document for the verified Owner."
+    },
+    "/owners/{uid}/meetings/{meetingId}": {
+      "schema": "MeetingArchive",
+      "description": "Archived ended meetings, one document per meeting ID (e.g. MTG-001)."
+    },
+    "/owners/{uid}/deliverables/{deliverableId}": {
+      "schema": "Deliverable",
+      "description": "Bot deliverables, one document per deliverable ID (e.g. D-001)."
+    }
+  }
+}

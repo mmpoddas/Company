@@ -1,0 +1,309 @@
+rules_version = '2';
+
+// ===============================================================
+// MS Development OS — Cloud Firestore Security Rules
+// Project: ms-dev-os-2026 (Spark Free Plan, Standard edition, (default))
+// Security Model: Strictly single-owner private workspace.
+// Zero client secrets (Gemini/Groq/OpenRouter keys, GitHub PATs) in Firestore.
+// ===============================================================
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: /owners/{uid}/company (single document: core)
+// Document ID: core
+// Fields:
+//   - version: number (required, >= 0) - schema/state version number
+//   - updatedAt: string (required, <= 64 chars) - ISO timestamp or date string
+//   - updatedBy: string (optional, <= 128 chars) - client/source identifier
+//   - ownerEmail: string (required, immutable, must equal verified owner email)
+//   - company: map (required, <= 30 keys, must NOT contain apiKey or ghToken)
+//   - bots: list (required, <= 30 items) - AI team roster metadata
+//   - memory: list (optional, <= 500 items) - persistent company memory entries
+//   - activeMeeting: map (optional, <= 20 keys, must NOT contain apiKey or ghToken)
+//   - tasks: list (required, <= 500 items) - active/completed task records
+//   - activity: list (optional, <= 150 items) - recent activity feed entries
+//   Note: Client API keys/tokens are rejected by strict hasOnly allowlist and
+//   nested key guards on company/activeMeeting. Document deletion is disallowed.
+//
+// Collection: /owners/{uid}/meetings/{meetingId}
+// Document ID: meetingId (string, 1..80 chars, e.g. MTG-001)
+// Fields:
+//   - id: string (required, immutable, must equal meetingId)
+//   - number: number (required, >= 0) - sequential meeting number
+//   - date: string (required, <= 40 chars) - meeting date string
+//   - topic: string (required, <= 300 chars) - meeting topic/title
+//   - status: string (required, enum: 'ended' | 'active' | 'archived')
+//   - summary: string (optional, <= 10000 chars) - meeting summary text
+//   - decisions: list (optional, <= 100 items) - recorded decisions
+//   - createdTaskIds: list (optional, <= 100 items) - task IDs created in meeting
+//   - transcript: list (optional, <= 500 items) - meeting transcript messages
+//   - updatedAt: string (optional, <= 64 chars) - ISO timestamp or date string
+//
+// Collection: /owners/{uid}/deliverables/{deliverableId}
+// Document ID: deliverableId (string, 1..80 chars, e.g. D-001)
+// Fields:
+//   - id: string (required, immutable, must equal deliverableId)
+//   - taskId: string (required, <= 80 chars) - related task identifier
+//   - botId: string (required, <= 40 chars) - author bot identifier
+//   - title: string (required, <= 300 chars) - deliverable title
+//   - type: string (required, <= 40 chars) - deliverable category/type
+//   - content: string (required, <= 900000 chars) - Markdown/HTML payload
+//   - createdAt: string (optional, immutable once set, <= 64 chars) - date/time string
+//   - approved: bool (required) - Owner approval flag
+//   - updatedAt: string (optional, <= 64 chars) - ISO timestamp or date string
+//
+// Note on date/time fields: The existing client app stores date/updatedAt/createdAt
+// as formatted strings (e.g. ISO 8601, YYYY-MM-DD, or "YYYY-MM-DD HH:MM"), so
+// rules validate string type and length bounds rather than native timestamp type.
+// Format-only string checks do not enforce logical calendar validity.
+//
+// Note on list fields: Firestore Security Rules CEL does not support loops over
+// arbitrary-length arrays; lists are strictly bounded by size() limits and the
+// 1 MiB document limit.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Authorized single-owner email address
+    function ownerEmail() {
+      return 'mithishadilhara2007@gmail.com';
+    }
+
+    // Check if the request is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user matches the path {uid}
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    // Strictly verify single-owner identity using Auth UID + verified email claim
+    function isVerifiedOwner(uid) {
+      return isOwner(uid) &&
+        request.auth.token.email == ownerEmail() &&
+        request.auth.token.email_verified == true;
+    }
+
+    // Validate document ID bounds
+    function isValidDocId(docId) {
+      return docId is string && docId.size() >= 1 && docId.size() <= 80;
+    }
+
+    // Validate required fields exist on the resulting document
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // Validate document contains only explicitly allowed fields
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Preserve optional createdAt once written on create
+    function optionalCreatedAtUnchanged() {
+      return !('createdAt' in resource.data) ||
+        (('createdAt' in request.resource.data) &&
+          request.resource.data.createdAt == resource.data.createdAt);
+    }
+
+    // Validate a required string field with max length
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    // Validate an optional string field with max length
+    function isOptionalBoundedString(data, field, maxLen) {
+      return !(field in data) || isBoundedString(data[field], maxLen);
+    }
+
+    // Validate a list with max size
+    function isValidList(val, maxSize) {
+      return val is list && val.size() <= maxSize;
+    }
+
+    // Validate an optional list with max size
+    function isOptionalValidList(data, field, maxSize) {
+      return !(field in data) || isValidList(data[field], maxSize);
+    }
+
+    // Ensure a map contains no known client secret keys
+    function mapHasNoSecrets(m) {
+      return !('apiKey' in m) && !('ghToken' in m);
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidCompanyCore(data) {
+      let allowedFields = [
+        'version',
+        'updatedAt',
+        'updatedBy',
+        'ownerEmail',
+        'company',
+        'bots',
+        'memory',
+        'activeMeeting',
+        'tasks',
+        'activity'
+      ];
+      let requiredFields = [
+        'version',
+        'updatedAt',
+        'ownerEmail',
+        'company',
+        'bots',
+        'tasks'
+      ];
+
+      return hasOnlyAllowedFields(data, allowedFields) &&
+        hasRequiredFields(data, requiredFields) &&
+        data.version is number && data.version >= 0 &&
+        isBoundedString(data.updatedAt, 64) &&
+        isOptionalBoundedString(data, 'updatedBy', 128) &&
+        data.ownerEmail == ownerEmail() &&
+        data.company is map && data.company.size() <= 30 && mapHasNoSecrets(data.company) &&
+        isValidList(data.bots, 30) &&
+        isOptionalValidList(data, 'memory', 500) &&
+        (!('activeMeeting' in data) ||
+          (data.activeMeeting is map &&
+            data.activeMeeting.size() <= 20 &&
+            mapHasNoSecrets(data.activeMeeting))) &&
+        isValidList(data.tasks, 500) &&
+        isOptionalValidList(data, 'activity', 150);
+    }
+
+    function isValidMeeting(data, meetingId) {
+      let allowedFields = [
+        'id',
+        'number',
+        'date',
+        'topic',
+        'status',
+        'summary',
+        'decisions',
+        'createdTaskIds',
+        'transcript',
+        'updatedAt'
+      ];
+      let requiredFields = [
+        'id',
+        'number',
+        'date',
+        'topic',
+        'status'
+      ];
+
+      return hasOnlyAllowedFields(data, allowedFields) &&
+        hasRequiredFields(data, requiredFields) &&
+        data.id is string && data.id == meetingId &&
+        data.number is number && data.number >= 0 &&
+        isBoundedString(data.date, 40) &&
+        isBoundedString(data.topic, 300) &&
+        data.status in ['ended', 'active', 'archived'] &&
+        isOptionalBoundedString(data, 'summary', 10000) &&
+        isOptionalValidList(data, 'decisions', 100) &&
+        isOptionalValidList(data, 'createdTaskIds', 100) &&
+        isOptionalValidList(data, 'transcript', 500) &&
+        isOptionalBoundedString(data, 'updatedAt', 64);
+    }
+
+    function isValidDeliverable(data, deliverableId) {
+      let allowedFields = [
+        'id',
+        'taskId',
+        'botId',
+        'title',
+        'type',
+        'content',
+        'createdAt',
+        'approved',
+        'updatedAt'
+      ];
+      let requiredFields = [
+        'id',
+        'taskId',
+        'botId',
+        'title',
+        'type',
+        'content',
+        'approved'
+      ];
+
+      return hasOnlyAllowedFields(data, allowedFields) &&
+        hasRequiredFields(data, requiredFields) &&
+        data.id is string && data.id == deliverableId &&
+        isBoundedString(data.taskId, 80) &&
+        isBoundedString(data.botId, 40) &&
+        isBoundedString(data.title, 300) &&
+        isBoundedString(data.type, 40) &&
+        isBoundedString(data.content, 900000) &&
+        isOptionalBoundedString(data, 'createdAt', 64) &&
+        data.approved is bool &&
+        isOptionalBoundedString(data, 'updatedAt', 64);
+    }
+
+    // ===============================================================
+    // Collection Match Rules
+    // ===============================================================
+
+    // Core workspace state (single document; deletion disallowed)
+    match /owners/{uid}/company/core {
+      allow read: if isVerifiedOwner(uid);
+      allow create: if isVerifiedOwner(uid) &&
+        isValidCompanyCore(request.resource.data);
+      allow update: if isVerifiedOwner(uid) &&
+        isValidCompanyCore(request.resource.data) &&
+        areImmutableFieldsUnchanged(['ownerEmail']);
+      allow delete: if false;
+    }
+
+    // Archived and active meetings
+    match /owners/{uid}/meetings/{meetingId} {
+      allow read: if isVerifiedOwner(uid);
+      allow create: if isVerifiedOwner(uid) &&
+        isValidDocId(meetingId) &&
+        isValidMeeting(request.resource.data, meetingId);
+      allow update: if isVerifiedOwner(uid) &&
+        isValidDocId(meetingId) &&
+        isValidMeeting(request.resource.data, meetingId) &&
+        areImmutableFieldsUnchanged(['id']);
+      allow delete: if isVerifiedOwner(uid) && isValidDocId(meetingId);
+    }
+
+    // Bot deliverables awaiting or granted Owner approval
+    match /owners/{uid}/deliverables/{deliverableId} {
+      allow read: if isVerifiedOwner(uid);
+      allow create: if isVerifiedOwner(uid) &&
+        isValidDocId(deliverableId) &&
+        isValidDeliverable(request.resource.data, deliverableId);
+      allow update: if isVerifiedOwner(uid) &&
+        isValidDocId(deliverableId) &&
+        isValidDeliverable(request.resource.data, deliverableId) &&
+        areImmutableFieldsUnchanged(['id']) &&
+        optionalCreatedAtUnchanged();
+      allow delete: if isVerifiedOwner(uid) && isValidDocId(deliverableId);
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
