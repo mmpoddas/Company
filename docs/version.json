@@ -1,0 +1,7 @@
+{
+  "versionCode": 1,
+  "versionName": "1.0.0",
+  "apkUrl": "https://github.com/mmpoddas/Company/releases/download/v1.0.0/mishraa-v1.0.0.apk",
+  "publishedAt": "2026-12-31",
+  "notes": "Initial Mishraa v1.0.0 release: Spotify-style dark Compose UI (4 themes), live Sri Lanka & Global charts + Audius full-track streaming, Search, Offline Download Vault, Local MP3 importer, Dual-Deck DJ Mix Lab + 5-Band EQ, Firebase Auth & Firestore sync, Custom API Key settings, and In-App GitHub Auto-Updater!"
+}

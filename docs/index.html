@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#FF2E63" />
+  <title>Mishraa — Stream, Mix & Download Music (Android APK)</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #09090D;
+      --surface: #14141C;
+      --elevated: #1D1D28;
+      --border: rgba(255,255,255,0.1);
+      --accent: #FF2E63;
+      --accent2: #9333EA;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --green: #22C55E;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Noto Sans Sinhala", "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(255,46,99,0.22), transparent 40%),
+        radial-gradient(circle at 82% 88%, rgba(147,51,234,0.20), transparent 42%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.55;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 28px 18px 64px; display: grid; gap: 28px; }
+    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 48px; height: 48px; border-radius: 14px; box-shadow: 0 10px 28px rgba(255,46,99,0.35); }
+    .brand h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+    .brand span { font-size: 12px; color: var(--muted); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+      border-radius: 999px; font-size: 12px; font-weight: 700;
+      background: rgba(34,197,94,0.14); border: 1px solid rgba(34,197,94,0.45); color: #86EFAC;
+    }
+    .hero {
+      background: linear-gradient(145deg, rgba(29,29,40,0.92), rgba(20,20,28,0.92));
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 32px 24px;
+      display: grid;
+      gap: 20px;
+      align-items: center;
+    }
+    @media (min-width: 760px) { .hero { grid-template-columns: 1.25fr 0.75fr; padding: 42px 36px; } }
+    .hero h2 { margin: 0; font-size: clamp(28px, 5vw, 44px); line-height: 1.1; letter-spacing: -0.03em; }
+    .grad {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .hero p { margin: 10px 0 0; color: var(--muted); font-size: 15px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 13px 22px; border-radius: 14px; font-size: 15px; font-weight: 800;
+      text-decoration: none; cursor: pointer; border: 1px solid var(--border);
+      color: #fff; background: var(--elevated); transition: transform 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none;
+      box-shadow: 0 12px 30px rgba(255,46,99,0.38);
+    }
+    .meta-line { font-size: 12px; color: var(--muted); margin-top: 10px; }
+    .phone-card {
+      background: #0b0b12;
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 30px;
+      padding: 18px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    }
+    .phone-art {
+      width: 150px; height: 150px; margin: 8px auto 14px; border-radius: 26px;
+      box-shadow: 0 16px 40px rgba(255,46,99,0.32);
+    }
+    .wave { display: flex; justify-content: center; gap: 5px; height: 22px; align-items: flex-end; margin: 10px 0; }
+    .wave i { display: block; width: 5px; border-radius: 4px; background: linear-gradient(var(--accent), var(--accent2)); animation: eq 0.9s ease-in-out infinite alternate; }
+    .wave i:nth-child(2) { animation-delay: .15s; height: 18px; }
+    .wave i:nth-child(3) { animation-delay: .3s; height: 12px; }
+    .wave i:nth-child(4) { animation-delay: .45s; height: 22px; }
+    .wave i:nth-child(5) { animation-delay: .6s; height: 14px; }
+    @keyframes eq { from { height: 6px; } to { height: 22px; } }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      display: grid; gap: 6px;
+    }
+    .card h3 { margin: 0; font-size: 16px; }
+    .card p { margin: 0; color: var(--muted); font-size: 13px; }
+    .steps { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 22px; display: grid; gap: 10px; }
+    .steps h3 { margin: 0 0 4px; font-size: 18px; }
+    .step { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; color: #e2e8f0; }
+    .num {
+      width: 26px; height: 26px; border-radius: 8px; flex-shrink: 0;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: grid; place-items: center; font-size: 12px; font-weight: 800;
+    }
+    code { background: rgba(255,255,255,0.08); padding: 2px 6px; border-radius: 6px; font-size: 12px; }
+    footer { text-align: center; color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <img src="assets/mishraa-icon.png" alt="Mishraa Icon" />
+        <div>
+          <h1>Mishraa</h1>
+          <span>com.mishraa.app • Native Kotlin Android</span>
+        </div>
+      </div>
+      <div class="pill" id="ver-pill">● v1.0.0 Latest</div>
+    </header>
+
+    <section class="hero">
+      <div>
+        <h2>සින්දු අහන්න, Mix කරන්න,<br /><span class="grad">Offline Save</span> කරන්න.</h2>
+        <p>
+          <strong>Mishraa</strong> — ඔයාගේ phone එකටම හදපු Spotify-style සුපිරි music app එක!
+          ලංකාවේ සහ ලෝකයේ අලුත් සින්දු auto-update වෙනවා, Firebase Auth + Cloud Sync එක්ක playlists save වෙනවා,
+          Dual-Deck DJ Mix Lab එකෙන් remix කරන්නත් පුළුවන්, අලුත් version එකක් GitHub එකට දැම්ම ගමන් <strong>app එක ඇතුලෙම auto-update</strong> වෙනවා!
+        </p>
+        <div class="cta-row">
+          <a id="dl-btn" class="btn btn-primary" href="https://github.com/mmpoddas/Company/releases/latest/download/mishraa-v1.0.0.apk">
+            ⬇ Download APK (v1.0.0)
+          </a>
+          <a class="btn" href="https://github.com/mmpoddas/Company/releases" target="_blank" rel="noopener">
+            All Releases
+          </a>
+        </div>
+        <div class="meta-line" id="ver-meta">Android 7.0+ (API 24+) • Free • Firebase ms-dev-os-2026 • Auto-Updating via GitHub</div>
+      </div>
+      <div class="phone-card">
+        <img class="phone-art" src="assets/mishraa-icon.png" alt="Mishraa App" />
+        <strong style="font-size:17px;">Mishraa Player</strong>
+        <div style="font-size:12px;color:var(--muted);">Crimson • Emerald • Purple • Cyan</div>
+        <div class="wave"><i></i><i></i><i></i><i></i><i></i></div>
+        <div style="font-size:11px;color:#86EFAC;">✓ Live Charts + Full Audio + DJ Mix</div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <h3>🔥 Auto-Updating Songs</h3>
+        <p>🇱🇰 Sri Lanka Top Hits, 🌍 Global Releases, සහ Audius Full-Length MP3 tracks — එකින් එක add කරන්න ඕනේ නෑ, app එක open කළාම live update වෙනවා!</p>
+      </div>
+      <div class="card">
+        <h3>🎛 Dual-Deck Mix Lab</h3>
+        <p>Deck A + Deck B equal-power DJ crossfader, Auto-Fade Mix transition, 5-Band Equalizer presets, සහ 0.75x–1.5x speed control.</p>
+      </div>
+      <div class="card">
+        <h3>⬇ Offline Download Vault</h3>
+        <p>Full downloadable songs & phone MP3 files offline අහන්න save කරගන්න — storage usage manager එක්ක!</p>
+      </div>
+      <div class="card">
+        <h3>🔐 Firebase Auth & Sync</h3>
+        <p>Real login/register (<code>ms-dev-os-2026</code>) — Liked Songs, Playlists, Theme & Recently Played cloud sync වෙනවා.</p>
+      </div>
+      <div class="card">
+        <h3>🚀 In-App Auto-Updater</h3>
+        <p>GitHub Releases වලට අලුත් version එකක් upload කළාම app එක ඇතුලෙම banner එකක් ඇවිත් 1-click download & install වෙනවා!</p>
+      </div>
+      <div class="card">
+        <h3>🔑 Custom Spotify API Slot</h3>
+        <p>Profile → Settings වල ඔයාගේ custom Spotify / trial API key & base URL phone එකේ විතරක් safe විදිහට save කරගන්න පුළුවන්.</p>
+      </div>
+    </section>
+
+    <section class="steps">
+      <h3>📲 Android Phone එකේ Install කරගන්න විදිය</h3>
+      <div class="step"><span class="num">1</span><span>උඩ <strong>Download APK</strong> button එක click කරලා <code>mishraa-v1.0.0.apk</code> download කරගන්න.</span></div>
+      <div class="step"><span class="num">2</span><span>Downloaded file එක open කරලා <strong>Install unknown apps → Allow</strong> දෙන්න.</span></div>
+      <div class="step"><span class="num">3</span><span><strong>Mishraa</strong> open කරලා Firebase account එකක් හදන්න (හෝ <em>Continue as Guest</em> click කරන්න).</span></div>
+      <div class="step"><span class="num">4</span><span>මීට පස්සේ අලුත් version එකක් ආවම app එක ඇතුලෙම <strong>Update Now</strong> click කළාම auto download & install වෙයි!</span></div>
+    </section>
+
+    <footer>
+      Built with Kotlin, Jetpack Compose & Firebase • Hosted free on GitHub Pages (<a href="https://github.com/mmpoddas/Company" style="color:#a5b4fc;">mmpoddas/Company</a>)
+    </footer>
+  </div>
+
+  <script>
+    fetch('version.json?t=' + Date.now())
+      .then(r => r.ok ? r.json() : null)
+      .then(v => {
+        if (!v) return;
+        document.getElementById('ver-pill').textContent = `● v${v.versionName} Latest`;
+        const btn = document.getElementById('dl-btn');
+        btn.href = v.apkUrl;
+        btn.textContent = `⬇ Download APK (v${v.versionName})`;
+        document.getElementById('ver-meta').textContent = `Build ${v.versionCode} • Released ${v.publishedAt || 'Today'} • Android 7.0+ (com.mishraa.app)`;
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>

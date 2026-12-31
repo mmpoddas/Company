@@ -1,0 +1,266 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Project: ms-dev-os-2026 (Firestore Standard edition, (default))
+    // App: Mishraa music streaming Android app (com.mishraa.app)
+    // ===============================================================
+    //
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // All user data is strictly isolated per Firebase Auth UID under
+    // /mishraa_users/{uid}/... with default deny everywhere else.
+    // API secrets (apiKey, secret, password, token) are strictly
+    // forbidden in all documents.
+    //
+    // Collection: mishraa_users
+    // Document ID: {uid} (Firebase Auth UID)
+    // Access: Owner-only read/create/update/delete (contains PII: email)
+    // Fields:
+    //   - displayName: string (optional, 0..80 chars)
+    //   - email: string (optional, 0..120 chars, valid email if non-empty)
+    //   - theme: string (optional, enum: 'crimson' | 'emerald' | 'purple' | 'cyan')
+    //   - updatedAt: string (optional, 0..64 chars)
+    //
+    // Subcollection: mishraa_users/{uid}/liked
+    // Document ID: {trackId} (1..120 chars)
+    // Access: Owner-only read/create/update/delete
+    // Fields:
+    //   - id: string (required, 1..120 chars, immutable on update)
+    //   - title: string (required, 1..200 chars)
+    //   - artist: string (required, 1..200 chars)
+    //   - album: string (optional, 0..200 chars)
+    //   - genre: string (optional, 0..80 chars)
+    //   - source: string (required, enum: 'audius' | 'itunes' | 'local' | 'custom')
+    //   - streamUrl: string (optional, 0..1000 chars, safe media URL or path)
+    //   - artworkUrl: string (optional, 0..1000 chars, safe media URL or path)
+    //   - duration: number (optional, 0..36000 seconds)
+    //   - downloadable: bool (optional)
+    //   - likedAt: string (optional, 0..64 chars)
+    //
+    // Subcollection: mishraa_users/{uid}/playlists
+    // Document ID: {playlistId} (1..80 chars)
+    // Access: Owner-only read/create/update/delete
+    // Fields:
+    //   - id: string (required, must equal playlistId, immutable via ID check)
+    //   - name: string (required, 1..120 chars)
+    //   - description: string (optional, 0..400 chars)
+    //   - trackIds: list<string> (required, size <= 500; head/tail spot-checked 1..120 chars)
+    //   - colorHex: string (optional, 0..20 chars)
+    //   - updatedAt: string (optional, 0..64 chars)
+    //
+    // Subcollection: mishraa_users/{uid}/history
+    // Document ID: {entryId} (1..120 chars)
+    // Access: Owner-only read/create/update/delete
+    // Fields:
+    //   - trackId: string (required, 1..120 chars)
+    //   - title: string (required, 1..200 chars)
+    //   - artist: string (required, 1..200 chars)
+    //   - source: string (optional, 0..40 chars)
+    //   - artworkUrl: string (optional, 0..1000 chars, safe media URL or path)
+    //   - playedAt: string (required, 1..64 chars)
+    //
+    // Notes / Prototype Assumptions:
+    //   - Subcollections do not require parent /mishraa_users/{uid} existence so
+    //     clients can persist liked tracks, playlists, or history before profile
+    //     initialization without incurring an extra read per write.
+    //   - updatedAt, likedAt, and playedAt are bounded strings per app schema;
+    //     consider migrating to Firestore timestamp + request.time validation
+    //     when hardening for production.
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function hasOnlyAllowedFields(data, allowedFields) {
+      return data.keys().hasOnly(allowedFields);
+    }
+
+    function hasRequiredFields(data, requiredFields) {
+      return data.keys().hasAll(requiredFields);
+    }
+
+    function hasNoSecretFields(data) {
+      return !data.keys().hasAny(['apiKey', 'secret', 'password', 'token']);
+    }
+
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        (data[field] is string &&
+         data[field].size() >= minLen &&
+         data[field].size() <= maxLen);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidOptionalEmail(data, field, maxLen) {
+      return !(field in data) ||
+        (data[field] is string &&
+         data[field].size() <= maxLen &&
+         (data[field].size() == 0 || isValidEmail(data[field])));
+    }
+
+    // Allows empty string, http(s), Android content/file URIs, or absolute
+    // local filesystem paths while blocking javascript:/data:/vbscript: schemes.
+    function isValidMediaUrl(url) {
+      return url is string &&
+        (url.size() == 0 ||
+         url.matches("^https://.*") ||
+         url.matches("^http://.*") ||
+         url.matches("^content://.*") ||
+         url.matches("^file://.*") ||
+         url.matches("^/.*"));
+    }
+
+    function isValidOptionalMediaUrl(data, field, maxLen) {
+      return !(field in data) ||
+        (data[field] is string &&
+         data[field].size() <= maxLen &&
+         isValidMediaUrl(data[field]));
+    }
+
+    // Firestore CEL cannot loop over lists; spot-check head and tail items
+    // in O(1) while enforcing the 500-item bound.
+    function isValidTrackIdList(trackIds) {
+      return trackIds is list &&
+        trackIds.size() <= 500 &&
+        (trackIds.size() == 0 ||
+          (trackIds[0] is string &&
+           trackIds[0].size() >= 1 &&
+           trackIds[0].size() <= 120 &&
+           trackIds[trackIds.size() - 1] is string &&
+           trackIds[trackIds.size() - 1].size() >= 1 &&
+           trackIds[trackIds.size() - 1].size() <= 120));
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidUserProfile(data) {
+      return hasOnlyAllowedFields(data, [
+          'displayName', 'email', 'theme', 'updatedAt'
+        ]) &&
+        hasNoSecretFields(data) &&
+        isValidOptionalString(data, 'displayName', 0, 80) &&
+        isValidOptionalEmail(data, 'email', 120) &&
+        (!('theme' in data) ||
+          (data.theme is string &&
+           data.theme in ['crimson', 'emerald', 'purple', 'cyan'])) &&
+        isValidOptionalString(data, 'updatedAt', 0, 64);
+    }
+
+    function isValidLikedTrack(trackId, data) {
+      return trackId.size() >= 1 && trackId.size() <= 120 &&
+        hasOnlyAllowedFields(data, [
+          'id', 'title', 'artist', 'album', 'genre', 'source',
+          'streamUrl', 'artworkUrl', 'duration', 'downloadable', 'likedAt'
+        ]) &&
+        hasNoSecretFields(data) &&
+        hasRequiredFields(data, ['id', 'title', 'artist', 'source']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 120 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 200 &&
+        isValidOptionalString(data, 'album', 0, 200) &&
+        isValidOptionalString(data, 'genre', 0, 80) &&
+        data.source is string &&
+        data.source in ['audius', 'itunes', 'local', 'custom'] &&
+        isValidOptionalMediaUrl(data, 'streamUrl', 1000) &&
+        isValidOptionalMediaUrl(data, 'artworkUrl', 1000) &&
+        (!('duration' in data) ||
+          (data.duration is number &&
+           data.duration >= 0 &&
+           data.duration <= 36000)) &&
+        (!('downloadable' in data) || data.downloadable is bool) &&
+        isValidOptionalString(data, 'likedAt', 0, 64);
+    }
+
+    function isValidPlaylist(playlistId, data) {
+      return playlistId.size() >= 1 && playlistId.size() <= 80 &&
+        hasOnlyAllowedFields(data, [
+          'id', 'name', 'description', 'trackIds', 'colorHex', 'updatedAt'
+        ]) &&
+        hasNoSecretFields(data) &&
+        hasRequiredFields(data, ['id', 'name', 'trackIds']) &&
+        data.id is string && data.id == playlistId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        isValidOptionalString(data, 'description', 0, 400) &&
+        isValidTrackIdList(data.trackIds) &&
+        isValidOptionalString(data, 'colorHex', 0, 20) &&
+        isValidOptionalString(data, 'updatedAt', 0, 64);
+    }
+
+    function isValidHistoryEntry(entryId, data) {
+      return entryId.size() >= 1 && entryId.size() <= 120 &&
+        hasOnlyAllowedFields(data, [
+          'trackId', 'title', 'artist', 'source', 'artworkUrl', 'playedAt'
+        ]) &&
+        hasNoSecretFields(data) &&
+        hasRequiredFields(data, ['trackId', 'title', 'artist', 'playedAt']) &&
+        data.trackId is string && data.trackId.size() >= 1 && data.trackId.size() <= 120 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 200 &&
+        isValidOptionalString(data, 'source', 0, 40) &&
+        isValidOptionalMediaUrl(data, 'artworkUrl', 1000) &&
+        data.playedAt is string && data.playedAt.size() >= 1 && data.playedAt.size() <= 64;
+    }
+
+    // ===============================================================
+    // User Data Collections
+    // ===============================================================
+
+    match /mishraa_users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidUserProfile(request.resource.data);
+      allow update: if isOwner(uid) && isValidUserProfile(request.resource.data);
+      allow delete: if isOwner(uid);
+
+      match /liked/{trackId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidLikedTrack(trackId, request.resource.data);
+        allow update: if isOwner(uid) &&
+          isValidLikedTrack(trackId, request.resource.data) &&
+          request.resource.data.id == resource.data.id;
+        allow delete: if isOwner(uid);
+      }
+
+      match /playlists/{playlistId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidPlaylist(playlistId, request.resource.data);
+        allow update: if isOwner(uid) && isValidPlaylist(playlistId, request.resource.data);
+        allow delete: if isOwner(uid);
+      }
+
+      match /history/{entryId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidHistoryEntry(entryId, request.resource.data);
+        allow update: if isOwner(uid) && isValidHistoryEntry(entryId, request.resource.data);
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // ===============================================================
+    // Default Deny Everything Else
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
