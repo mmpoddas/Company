@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MS Development — AI-Powered Software Company</title>
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg: #0b0f19;
+      --card: #121826;
+      --card-2: #182032;
+      --border: #27324b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #6366f1;
+      --accent: #22d3ee;
+      --success: #22c55e;
+      --warning: #f59e0b;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --card-2: #f1f5f9;
+        --border: #cbd5e1;
+        --text: #0f172a;
+        --muted: #475569;
+        --primary: #4f46e5;
+        --accent: #0284c7;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Noto Sans Sinhala", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    a { color: inherit; text-decoration: none; }
+    .container { max-width: 1080px; margin: 0 auto; padding: 20px 16px 48px; }
+    nav {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 15px;
+    }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 16px; border-radius: 10px; font-size: 14px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      cursor: pointer; transition: opacity 0.15s ease, transform 0.12s ease;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      border: none; color: #fff;
+    }
+    .btn-sm { padding: 7px 12px; font-size: 13px; }
+    .hero {
+      padding: 44px 0 32px;
+      display: grid; gap: 18px;
+      text-align: center;
+      justify-items: center;
+    }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: var(--card); border: 1px solid var(--border); color: var(--accent);
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 46px);
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+      max-width: 780px;
+    }
+    .lead {
+      margin: 0;
+      font-size: clamp(14px, 2vw, 17px);
+      color: var(--muted);
+      max-width: 680px;
+    }
+    .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 4px; }
+    .section { margin-top: 32px; }
+    .section-title { margin: 0 0 14px; font-size: 20px; font-weight: 700; }
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    @media (min-width: 720px) {
+      .grid-2 { grid-template-columns: repeat(2, 1fr); }
+      .grid-3 { grid-template-columns: repeat(3, 1fr); }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .card h3 { margin: 0; font-size: 17px; }
+    .card p { margin: 0; font-size: 14px; color: var(--muted); }
+    .tag {
+      align-self: flex-start;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.03em;
+      padding: 3px 9px; border-radius: 999px;
+      background: var(--card-2); border: 1px solid var(--border); color: var(--success);
+    }
+    .tag-blue { color: var(--accent); }
+    .avatar {
+      width: 44px; height: 44px; border-radius: 50%;
+      color: #fff; font-weight: 800; font-size: 17px;
+      display: grid; place-items: center;
+    }
+    .bot-name { font-weight: 700; font-size: 15px; }
+    .bot-role { font-size: 12px; color: var(--muted); }
+    .steps {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;
+    }
+    .step-num { font-size: 12px; font-weight: 700; color: var(--accent); }
+    footer {
+      margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+      font-size: 13px; color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav>
+      <a class="brand" href="./index.html">
+        <div class="logo">MS</div>
+        <span>MS Development</span>
+      </a>
+      <div class="nav-links">
+        <a class="btn btn-sm" href="./boardroom/index.html">🎥 Voice Meet</a>
+        <a class="btn btn-sm" href="./products/expense-tracker/index.html">💰 Expense Tracker</a>
+        <a class="btn btn-sm" href="https://github.com/mmpoddas/Company" target="_blank" rel="noopener">GitHub Repo</a>
+      </div>
+    </nav>
+
+    <section class="hero">
+      <span class="badge">● Rs. 0 Stack • AI-Run Software Company</span>
+      <h1>MS Development — ඔයාගේ AI Software Studio එක</h1>
+      <p class="lead">
+        Owner (CEO) විදිහට ඔයා තීරණ ගන්නවා — අපේ AI Bots 5 දෙනා Weekly Voice Meeting තියලා, design කරලා, apps & websites හදලා GitHub Pages වලින් <strong>Rs. 0</strong> ට live කරනවා!
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="./boardroom/index.html">🎥 Join AI Voice Meeting (Meet Style)</a>
+        <a class="btn" href="./products/expense-tracker/index.html">🚀 Launch Product #1: Expense Tracker</a>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">Live Workspace & Products</h2>
+      <div class="grid-2">
+        <div class="card">
+          <span class="tag tag-blue">VOICE MEETING • MEET UI</span>
+          <h3>MS Development Meet (AI Voice Room)</h3>
+          <p>Google Meet වගේ ලස්සන meeting room එකක්! <strong>🎤 Mic එකෙන්</strong> ඔයා කතා කරන්න — නිමාලි, කවිඳු, සිතුමි, රොෂාන්, තරිඳු වොයිස් එකෙන්ම ඔයාට උත්තර දෙයි. (සිංහල + English)</p>
+          <div style="margin-top:auto;padding-top:6px;">
+            <a class="btn btn-primary btn-sm" href="./boardroom/index.html">Open Voice Meet →</a>
+          </div>
+        </div>
+        <div class="card">
+          <span class="tag">LIVE PRODUCT #1 • Rs. 0</span>
+          <h3>Daily Expense Tracker (දෛනික වියදම් සටහන)</h3>
+          <p>අපේ AI Subagent Developer (Roshan) විසින් ස්වයංක්‍රීයව හදපු පළමු app එක! Income/Expense, category chart, CSV export, offline localStorage — සතයක්වත් නැතුව වැඩ.</p>
+          <div style="margin-top:auto;padding-top:6px;">
+            <a class="btn btn-sm" href="./products/expense-tracker/index.html">Open Expense Tracker →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">අපේ AI Team එක (MS Development Bots)</h2>
+      <div class="grid-5">
+        <div class="card">
+          <div class="avatar" style="background:#3b82f6">N</div>
+          <div class="bot-name">නිමාලි (Nimali)</div>
+          <div class="bot-role">Project Manager Bot</div>
+          <p style="font-size:13px">Weekly meeting මෙහෙයවීම, progress summary, සහ Owner approval.</p>
+        </div>
+        <div class="card">
+          <div class="avatar" style="background:#a855f7">K</div>
+          <div class="bot-name">කවිඳු (Kavindu)</div>
+          <div class="bot-role">Product Researcher Bot</div>
+          <p style="font-size:13px">ලංකාවට & ලෝකෙට ප්‍රයෝජනවත් Rs. 0 app ideas සොයාගැනීම.</p>
+        </div>
+        <div class="card">
+          <div class="avatar" style="background:#ec4899">S</div>
+          <div class="bot-name">සිතුමි (Sithumi)</div>
+          <div class="bot-role">UI/UX Designer Bot</div>
+          <p style="font-size:13px">Mobile-first, dark/light theme, පිරිසිදු screens design කිරීම.</p>
+        </div>
+        <div class="card">
+          <div class="avatar" style="background:#10b981">R</div>
+          <div class="bot-name">රොෂාන් (Roshan)</div>
+          <div class="bot-role">Software Developer Bot</div>
+          <p style="font-size:13px">Apps & websites build කරලා GitHub Pages වල live කිරීම.</p>
+        </div>
+        <div class="card">
+          <div class="avatar" style="background:#f59e0b">T</div>
+          <div class="bot-name">තරිඳු (Tharindu)</div>
+          <div class="bot-role">QA & Security Tester</div>
+          <p style="font-size:13px">Bugs, mobile view, සහ data safety release එකට කලින් check කිරීම.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">කම්පනිය ස්වයංක්‍රීයව වැඩ කරන විදිහ</h2>
+      <div class="steps">
+        <div class="card">
+          <div class="step-num">STEP 01</div>
+          <h3>Weekly Voice Meet</h3>
+          <p>සතියකට වරක් MS Development Meet එකට join වෙලා වොයිස් එකෙන් Bots එක්ක කතා කරන්න.</p>
+        </div>
+        <div class="card">
+          <div class="step-num">STEP 02</div>
+          <h3>AI Subagents Build</h3>
+          <p>Antigravity ඇතුළේ AI Subagents ලා තනියම app / website code එක ලියලා test කරයි.</p>
+        </div>
+        <div class="card">
+          <div class="step-num">STEP 03</div>
+          <h3>GitHub Live Launch</h3>
+          <p>GitHub repo එකට push කරලා Rs. 0 GitHub Pages වලින් live link එකක් විදිහට ඔයාට දෙයි.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>© 2026 MS Development • Owner-led AI Software Company (Rs. 0 Stack)</span>
+      <a href="https://github.com/mmpoddas/Company" target="_blank" rel="noopener">github.com/mmpoddas/Company</a>
+    </footer>
+  </div>
+</body>
+</html>

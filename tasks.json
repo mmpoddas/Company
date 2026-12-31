@@ -1,0 +1,50 @@
+{
+  "updatedAt": "2026-12-31",
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "MS Development company setup & Rs. 0 Stack",
+      "assignee": "pm",
+      "status": "done",
+      "priority": "high",
+      "needsOwnerApproval": false,
+      "summary": "MS Development rebrand, 5 AI bots, voice profiles, සහ Rs. 0 Free Game Plan සකස් කර අවසන්."
+    },
+    {
+      "id": "T-002",
+      "title": "MS Development Meet (Google Meet-style AI Voice Room)",
+      "assignee": "designer",
+      "status": "done",
+      "priority": "high",
+      "needsOwnerApproval": false,
+      "summary": "boardroom/index.html — Web Speech API (si-LK / en-US) වොයිස් meeting room එක ready."
+    },
+    {
+      "id": "T-003",
+      "title": "Product #1: Daily Expense Tracker (autonomous subagent build)",
+      "assignee": "developer",
+      "status": "done",
+      "priority": "high",
+      "needsOwnerApproval": false,
+      "summary": "products/expense-tracker/index.html — Roshan subagent විසින් Rs. 0 app එක හදලා verify කළා."
+    },
+    {
+      "id": "T-004",
+      "title": "Product #2: Small Business Quote / Invoice Generator",
+      "assignee": "researcher",
+      "status": "todo",
+      "priority": "medium",
+      "needsOwnerApproval": true,
+      "summary": "Owner approval ලැබුණු ගමන් subagents ලා දාලා Invoice Generator එක හදන්න."
+    },
+    {
+      "id": "T-005",
+      "title": "Weekly AI Meeting automation & GitHub Pages public check",
+      "assignee": "qa",
+      "status": "review",
+      "priority": "medium",
+      "needsOwnerApproval": true,
+      "summary": "Owner විසින් GitHub Pages live link සහ සතිපතා meeting time approve කිරීමට."
+    }
+  ]
+}
