@@ -917,13 +917,22 @@
       Store.saveState(s);
       renderTranscript();
     });
-    $('send-github-btn').addEventListener('click', () => {
+    $('send-github-btn').addEventListener('click', async () => {
       const s = Store.loadState();
       const recent = s.activeMeeting.transcript.slice(-10).map(h => `- **${h.name}**: ${h.text}`).join('\n');
-      window.open(Store.buildGitHubIssueUrl(
-        `Meeting #${s.activeMeeting.number} Action Items`,
-        `### MS Development Meeting #${s.activeMeeting.number}\n\n${recent || '(Empty)'}`
-      ), '_blank', 'noopener');
+      const title = `Meeting #${s.activeMeeting.number} Action Items`;
+      const body = `### MS Development Meeting #${s.activeMeeting.number}\n\n${recent || '(Empty)'}`;
+      if (Store.hasGitHubToken()) {
+        try {
+          const issue = await Store.createGitHubTaskIssue(title, body);
+          $('result-banner').hidden = false;
+          $('result-text').textContent = `🔗 Auto-queued GitHub Issue #${issue.number} for Antigravity Subagents!`;
+          return;
+        } catch (e) {
+          pushErrorBanner(`⚠ GitHub Auto-Queue error: ${e.message}`);
+        }
+      }
+      window.open(Store.buildGitHubIssueUrl(title, body), '_blank', 'noopener');
     });
 
     Store.subscribe(() => {

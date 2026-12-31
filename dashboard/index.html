@@ -349,10 +349,36 @@
 
     <!-- TAB 6: SETTINGS & SYNC -->
     <section role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden style="display:grid;gap:14px;">
+      <div class="card">
+        <div class="row">
+          <h2 class="section-title">🔗 GitHub → Antigravity Auto-Bridge (Rs. 0 Direct Push!)</h2>
+          <span class="badge st-review" id="gh-status-badge">Not Connected</span>
+        </div>
+        <p class="sub">
+          <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Fine-Grained GitHub Token</a> එකක් හදලා (<strong>ONLY repo: <code>mmpoddas/Company</code></strong> • Permissions: <code>Issues: Read &amp; write</code>, <code>Contents: Read &amp; write</code>) මෙතන paste කරන්න.
+          <strong>Save වෙන්නේ ඔයාගේ browser එකේ විතරයි (GitHub/Backup වලට යන්නේ නැත)!</strong> Connect කළාම:
+          <br />• <strong>1-Click Publish Live:</strong> ඕනෙම HTML app Deliverable එකක් කෙලින්ම <code>mmpoddas.github.io/Company/products/...</code> වල live වෙයි!
+          <br />• <strong>Auto-Queue to Antigravity:</strong> Meeting / Task orders කෙලින්ම GitHub <code>ai-task</code> Issue විදිහට save වෙලා Antigravity Subagents ලාට යයි!
+        </p>
+        <div class="row">
+          <input id="gh-token-input" class="input" type="password" autocomplete="off" placeholder="github_pat_..." style="flex:1;min-width:200px;" />
+          <button type="button" id="gh-test-btn" class="btn btn-sm">Test</button>
+          <button type="button" id="gh-save-btn" class="btn btn-primary btn-sm">Save Token</button>
+          <button type="button" id="gh-clear-btn" class="btn btn-sm">Clear</button>
+        </div>
+        <div class="muted" id="gh-test-msg"></div>
+        <hr style="border:none;border-top:1px solid var(--border);margin:4px 0;" />
+        <div class="row">
+          <strong style="font-size:13px;">📬 Open <code>ai-task</code> Queue (Antigravity Subagents)</strong>
+          <button type="button" id="gh-refresh-issues-btn" class="btn btn-sm">↻ Refresh</button>
+        </div>
+        <div class="feed" id="gh-issues-list" style="max-height:200px;"></div>
+      </div>
+
       <div class="grid-2">
         <div class="card">
           <h2 class="section-title">💾 Memory & Company Backup (JSON)</h2>
-          <p class="sub">ඔයාගේ meetings, memory, tasks, සහ deliverables ඔක්කොම 1 file එකකින් download කරලා safe විදිහට save කරගන්න (API key එක backup එකේ save වෙන්නේ නැහැ).</p>
+          <p class="sub">ඔයාගේ meetings, memory, tasks, සහ deliverables ඔක්කොම 1 file එකකින් download කරලා safe විදිහට save කරගන්න (API key / GitHub token backup එකේ save වෙන්නේ නැහැ).</p>
           <div class="row" style="justify-content:flex-start;">
             <button type="button" id="export-btn" class="btn btn-primary">⬇ Export Backup JSON</button>
             <label class="btn" style="cursor:pointer;">
@@ -489,6 +515,12 @@
       <div class="muted" id="deliv-meta"></div>
       <pre class="doc-view" id="deliv-content"></pre>
       <iframe id="deliv-preview" class="preview-frame" sandbox="allow-scripts" hidden title="HTML Prototype Preview"></iframe>
+      <div id="deliv-publish-row" class="row" hidden style="padding:8px 10px;border-radius:10px;background:var(--bg);border:1px solid var(--border);">
+        <span class="muted" style="font-family:monospace;">mmpoddas.github.io/Company/products/</span>
+        <input id="deliv-slug-input" class="input" type="text" placeholder="my-app-name" style="max-width:170px;padding:5px 8px;font-size:12px;" />
+        <button type="button" class="btn btn-primary btn-sm" id="deliv-publish-btn">🚀 Publish Live</button>
+      </div>
+      <div class="muted" id="deliv-publish-status"></div>
       <div class="row" style="justify-content:flex-end;">
         <button type="button" class="btn btn-sm" id="deliv-toggle-preview" hidden>👁 Live Preview</button>
         <button type="button" class="btn btn-sm" id="deliv-copy">Copy</button>
@@ -772,7 +804,12 @@
       const htmlCode = Store.extractHtmlBlock(d.content);
       $('deliv-toggle-preview').hidden = !htmlCode;
       $('deliv-toggle-preview').textContent = '👁 Live Preview';
-      if (htmlCode) $('deliv-preview').srcdoc = htmlCode;
+      $('deliv-publish-row').hidden = !htmlCode;
+      $('deliv-publish-status').textContent = '';
+      if (htmlCode) {
+        $('deliv-preview').srcdoc = htmlCode;
+        $('deliv-slug-input').value = Store.slugifyTitle(d.title);
+      }
       $('deliv-approve').disabled = d.approved;
       $('deliv-approve').textContent = d.approved ? '✓ Approved' : '✓ Approve & Done';
       $('deliv-dialog').showModal();
@@ -783,6 +820,35 @@
       $('deliv-preview').hidden = showingPreview;
       $('deliv-content').hidden = !showingPreview;
       $('deliv-toggle-preview').textContent = showingPreview ? '👁 Live Preview' : '📄 View Code';
+    });
+    $('deliv-publish-btn').addEventListener('click', async () => {
+      const state = Store.loadState();
+      const d = state.deliverables.find(x => x.id === activeDeliverableId);
+      if (!d) return;
+      const htmlCode = Store.extractHtmlBlock(d.content);
+      if (!htmlCode) { toast('HTML prototype එකක් නැහැ!'); return; }
+      if (!Store.hasGitHubToken()) {
+        $('deliv-dialog').close();
+        selectTab($('tab-settings'), true);
+        toast('මුලින්ම GitHub Token (mmpoddas/Company) connect කරන්න!');
+        return;
+      }
+      const slug = $('deliv-slug-input').value.trim();
+      $('deliv-publish-btn').disabled = true;
+      $('deliv-publish-status').style.color = 'var(--muted)';
+      $('deliv-publish-status').textContent = '🚀 Publishing straight to mmpoddas/Company...';
+      try {
+        const res = await Store.publishProductToGitHubPages(slug, htmlCode, `Publish ${slug} from MS Development Dashboard (${d.id})`);
+        $('deliv-publish-status').style.color = 'var(--success)';
+        $('deliv-publish-status').textContent = `✅ Published! Live in ~30s: ${res.liveUrl}`;
+        toast(`🚀 Live soon: ${res.liveUrl}`);
+        renderAll();
+      } catch (e) {
+        $('deliv-publish-status').style.color = 'var(--danger)';
+        $('deliv-publish-status').textContent = `✕ ${e.message}`;
+      } finally {
+        $('deliv-publish-btn').disabled = false;
+      }
     });
     $('deliv-copy').addEventListener('click', async () => {
       try {
@@ -802,15 +868,24 @@
       a.click();
       URL.revokeObjectURL(a.href);
     });
-    $('deliv-gh').addEventListener('click', () => {
+    $('deliv-gh').addEventListener('click', async () => {
       const state = Store.loadState();
       const d = state.deliverables.find(x => x.id === activeDeliverableId);
       if (!d) return;
-      const url = Store.buildGitHubIssueUrl(
-        `Deploy ${d.taskId}: ${d.title}`,
-        `Approved deliverable **${d.id}** from dashboard:\n\n${d.content.slice(0, 5000)}`
-      );
-      window.open(url, '_blank', 'noopener');
+      const title = `Deploy ${d.taskId}: ${d.title}`;
+      const body = `Approved deliverable **${d.id}** from dashboard:\n\n${d.content.slice(0, 5000)}`;
+      if (Store.hasGitHubToken()) {
+        try {
+          const issue = await Store.createGitHubTaskIssue(title, body);
+          toast(`✅ Auto-queued Issue #${issue.number} for Antigravity!`);
+          refreshGitHubIssues();
+          renderAll();
+          return;
+        } catch (e) {
+          toast(`⚠ Auto-queue error: ${e.message}`);
+        }
+      }
+      window.open(Store.buildGitHubIssueUrl(title, body), '_blank', 'noopener');
     });
     $('deliv-approve').addEventListener('click', () => {
       const state = Store.loadState();
@@ -1309,6 +1384,68 @@
       renderTeam(state);
     }
 
+    // ---- GitHub -> Antigravity Auto-Bridge ----
+    function updateGitHubUI() {
+      const tok = Store.loadGitHubToken();
+      const badge = $('gh-status-badge');
+      if (tok) {
+        badge.textContent = '✓ Connected (mmpoddas/Company)';
+        badge.className = 'badge st-done';
+        if (!$('gh-token-input').value) $('gh-token-input').value = tok;
+      } else {
+        badge.textContent = 'Not Connected';
+        badge.className = 'badge st-review';
+      }
+    }
+    async function refreshGitHubIssues() {
+      const list = $('gh-issues-list');
+      list.innerHTML = '';
+      list.append(el('div', { class: 'muted' }, 'Loading open ai-task issues...'));
+      try {
+        const items = await Store.listGitHubTaskIssues();
+        list.innerHTML = '';
+        if (!items.length) {
+          list.append(el('div', { class: 'muted' }, 'No open ai-task issues queued right now.'));
+          return;
+        }
+        items.forEach(it => {
+          const row = el('div', { class: 'feed-item' });
+          const link = el('a', { href: it.url, target: '_blank', rel: 'noopener' }, `#${it.number} ${it.title}`);
+          row.append(link, el('span', { class: 'muted' }, it.createdAt));
+          list.append(row);
+        });
+      } catch (e) {
+        list.innerHTML = '';
+        list.append(el('div', { class: 'muted' }, `Could not load issues: ${e.message}`));
+      }
+    }
+    $('gh-test-btn').addEventListener('click', async () => {
+      const tok = $('gh-token-input').value.trim();
+      $('gh-test-msg').style.color = 'var(--muted)';
+      $('gh-test-msg').textContent = 'Testing GitHub token...';
+      try {
+        const info = await Store.testGitHubBridge(tok);
+        $('gh-test-msg').style.color = info.canPush ? 'var(--success)' : 'var(--warning)';
+        $('gh-test-msg').textContent = `✓ Repo: ${info.fullName} • Push access: ${info.canPush ? 'YES' : 'NO (grant Contents R/W)'}`;
+      } catch (e) {
+        $('gh-test-msg').style.color = 'var(--danger)';
+        $('gh-test-msg').textContent = `✕ ${e.message}`;
+      }
+    });
+    $('gh-save-btn').addEventListener('click', () => {
+      Store.saveGitHubToken($('gh-token-input').value.trim());
+      updateGitHubUI();
+      refreshGitHubIssues();
+      toast('✓ GitHub Auto-Bridge saved locally!');
+    });
+    $('gh-clear-btn').addEventListener('click', () => {
+      Store.saveGitHubToken('');
+      $('gh-token-input').value = '';
+      $('gh-test-msg').textContent = 'Token cleared from this browser.';
+      updateGitHubUI();
+    });
+    $('gh-refresh-issues-btn').addEventListener('click', refreshGitHubIssues);
+
     // ---- Android PWA Install + Service Worker ----
     let deferredPrompt = null;
     window.addEventListener('beforeinstallprompt', (e) => {
@@ -1330,8 +1467,10 @@
       navigator.serviceWorker.register('../sw.js').catch(() => {});
     }
 
-    Store.subscribe(renderAll);
+    Store.subscribe(() => { updateGitHubUI(); renderAll(); });
+    updateGitHubUI();
     renderAll();
+    refreshGitHubIssues();
   </script>
 </body>
 </html>

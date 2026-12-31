@@ -886,10 +886,161 @@
     }
   }
 
+  const GH_TOKEN_KEY = 'ms_dev_gh_token_v1';
+  const GH_OWNER = 'mmpoddas';
+  const GH_REPO = 'Company';
+
+  function loadGitHubToken() {
+    return (localStorage.getItem(GH_TOKEN_KEY) || '').trim();
+  }
+
+  function saveGitHubToken(token) {
+    const clean = String(token || '').trim();
+    if (clean) localStorage.setItem(GH_TOKEN_KEY, clean);
+    else localStorage.removeItem(GH_TOKEN_KEY);
+    notify('github');
+    return clean;
+  }
+
+  function hasGitHubToken() {
+    return Boolean(loadGitHubToken());
+  }
+
+  function slugifyTitle(text) {
+    const s = String(text || '').toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 36);
+    return s || `app-${Date.now().toString(36).slice(-4)}`;
+  }
+
+  function ghHeaders(token) {
+    const t = (token || loadGitHubToken()).trim();
+    if (!t) throw new Error('NO_GH_TOKEN');
+    return {
+      'Accept': 'application/vnd.github+json',
+      'Authorization': `Bearer ${t}`,
+      'Content-Type': 'application/json',
+      'X-GitHub-Api-Version': '2022-11-28'
+    };
+  }
+
+  async function testGitHubBridge(token) {
+    const res = await fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}`, {
+      headers: ghHeaders(token)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || `GitHub HTTP ${res.status}`);
+    return {
+      fullName: data.full_name,
+      canPush: Boolean(data.permissions?.push),
+      isPublic: !data.private
+    };
+  }
+
+  async function createGitHubTaskIssue(title, bodyMarkdown) {
+    const cleanTitle = title.startsWith('[AI Task]') ? title : `[AI Task] ${title}`;
+    const res = await fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/issues`, {
+      method: 'POST',
+      headers: ghHeaders(),
+      body: JSON.stringify({
+        title: cleanTitle,
+        body: bodyMarkdown,
+        labels: ['ai-task']
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || `GitHub Issue HTTP ${res.status}`);
+    const state = loadState();
+    logActivity(state, 'devops', `🔗 Auto-queued GitHub Issue #${data.number} for Antigravity Subagents: "${cleanTitle}"`);
+    saveState(state);
+    return { number: data.number, url: data.html_url, title: data.title };
+  }
+
+  async function listGitHubTaskIssues() {
+    const url = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/issues?labels=ai-task&state=open&per_page=15`;
+    const headers = hasGitHubToken() ? ghHeaders() : { 'Accept': 'application/vnd.github+json' };
+    const res = await fetch(url, { headers });
+    const data = await res.json().catch(() => []);
+    if (!res.ok) throw new Error(data.message || `GitHub HTTP ${res.status}`);
+    return (Array.isArray(data) ? data : [])
+      .filter(it => !it.pull_request)
+      .map(it => ({
+        number: it.number,
+        title: it.title,
+        url: it.html_url,
+        createdAt: String(it.created_at || '').slice(0, 10)
+      }));
+  }
+
+  function toBase64Utf8(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  async function publishProductToGitHubPages(slugInput, htmlContent, commitMessage) {
+    const slug = String(slugInput || '').trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]{1,40}$/.test(slug)) {
+      throw new Error('Slug එක lowercase English letters, numbers, සහ "-" විතරක් වෙන්න ඕනෙ (උදා: my-cool-app).');
+    }
+    const cleanHtml = sanitizeHallucinatedUrls(String(htmlContent || '').trim());
+    if (!cleanHtml || cleanHtml.length < 40) {
+      throw new Error('Valid HTML content එකක් නැහැ.');
+    }
+    const path = `products/${slug}/index.html`;
+    const apiUrl = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${path}`;
+
+    // Check if file already exists so we pass its sha for updates
+    let existingSha = null;
+    const getRes = await fetch(apiUrl, { headers: ghHeaders() });
+    if (getRes.ok) {
+      const existing = await getRes.json().catch(() => ({}));
+      existingSha = existing.sha || null;
+    } else if (getRes.status !== 404) {
+      const errData = await getRes.json().catch(() => ({}));
+      throw new Error(errData.message || `GitHub read HTTP ${getRes.status}`);
+    }
+
+    const body = {
+      message: commitMessage || `Publish product: ${slug} (from MS Development Dashboard)`,
+      content: toBase64Utf8(cleanHtml),
+      branch: 'main'
+    };
+    if (existingSha) body.sha = existingSha;
+
+    const putRes = await fetch(apiUrl, {
+      method: 'PUT',
+      headers: ghHeaders(),
+      body: JSON.stringify(body)
+    });
+    const putData = await putRes.json().catch(() => ({}));
+    if (!putRes.ok) throw new Error(putData.message || `GitHub publish HTTP ${putRes.status}`);
+
+    const liveUrl = `https://mmpoddas.github.io/Company/products/${slug}/`;
+    const state = loadState();
+    state.memory.push({
+      id: nextMemoryId(state),
+      category: 'product',
+      text: `Live Product published to ${liveUrl} (repo path: ${path}).`,
+      source: 'GitHub Auto-Publish',
+      createdAt: todayShort()
+    });
+    logActivity(state, 'devops', `🚀 Published live app → ${liveUrl} (Pages rebuild takes ~30s)`);
+    saveState(state);
+    return {
+      slug,
+      path,
+      liveUrl,
+      commitUrl: putData.commit?.html_url || `https://github.com/${GH_OWNER}/${GH_REPO}/blob/main/${path}`
+    };
+  }
+
   function buildGitHubIssueUrl(title, bodyMarkdown) {
     const t = encodeURIComponent(title.startsWith('[AI Task]') ? title : `[AI Task] ${title}`);
     const b = encodeURIComponent(bodyMarkdown);
-    return `https://github.com/mmpoddas/Company/issues/new?labels=ai-task&title=${t}&body=${b}`;
+    return `https://github.com/${GH_OWNER}/${GH_REPO}/issues/new?labels=ai-task&title=${t}&body=${b}`;
   }
 
   function extractHtmlBlock(markdown) {
@@ -927,6 +1078,14 @@
     loadBrain,
     saveBrain,
     hasBrain,
+    loadGitHubToken,
+    saveGitHubToken,
+    hasGitHubToken,
+    testGitHubBridge,
+    createGitHubTaskIssue,
+    listGitHubTaskIssues,
+    publishProductToGitHubPages,
+    slugifyTitle,
     loadState,
     saveState,
     subscribe,
