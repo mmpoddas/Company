@@ -34,13 +34,20 @@ jobs:
       - name: Syntax-check Python agent scripts
         run: python3 -m py_compile agents/run_meeting.py agents/run_task.py
 
-      - name: Syntax-check inline JS across all HTML apps
+      - name: Syntax-check shared JS & inline JS across all HTML apps
         run: |
           python3 - <<'EOF'
           import pathlib, re, subprocess, tempfile
+          js_files = sorted(pathlib.Path("shared").glob("*.js")) if pathlib.Path("shared").exists() else []
+          for jf in js_files:
+              res = subprocess.run(["node", "--check", str(jf)], capture_output=True, text=True)
+              if res.returncode != 0:
+                  raise SystemExit(f"JS ERROR in {jf}:\n{res.stderr}")
+              print(f"JS OK: {jf}")
           html_files = sorted(
               [pathlib.Path("index.html")]
               + list(pathlib.Path("boardroom").glob("*.html"))
+              + list(pathlib.Path("dashboard").glob("*.html"))
               + list(pathlib.Path("products").rglob("*.html"))
           )
           checked = 0
@@ -63,7 +70,7 @@ jobs:
                       tmp.unlink(missing_ok=True)
                   checked += 1
               print(f"HTML/JS OK: {hp}")
-          print(f"Total inline script blocks verified: {checked}")
+          print(f"Total JS/inline script blocks verified: {len(js_files) + checked}")
           EOF
 
       - name: Check for accidental secrets
