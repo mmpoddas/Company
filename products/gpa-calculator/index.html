@@ -1,0 +1,3311 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      var savedScheme = localStorage.getItem('ms-dev-gpa-color-scheme');
+      if (savedScheme === 'light' || savedScheme === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+      }
+    } catch (err) {
+      /* Ignore storage access errors in restricted contexts */
+    }
+  </script>
+  <title>MS Development — GPA Calculator (GPA ගණකය)</title>
+  <meta name="description" content="Zero-cost offline-first Sri Lankan University GPA & CGPA Calculator (4.0 & 4.2 scales) in Sinhala and English by MS Development. Built with pure HTML, CSS, and JavaScript.">
+  <style>
+    :root {
+      color-scheme: light dark;
+
+      /* Light scheme raw tokens */
+      --bg-light: #f4f6fb;
+      --surface-light: #ffffff;
+      --surface-2-light: #eef2f8;
+      --surface-3-light: #e2e8f0;
+      --border-light: #d3dbe8;
+      --input-border-light: #64748b;
+      --text-light: #0f172a;
+      --muted-light: #475569;
+      --primary-light: #4338ca;
+      --primary-hover-light: #3730a3;
+      --primary-fg-light: #ffffff;
+      --accent-light: #0e7490;
+      --first-light: #047857;
+      --first-bg-light: #ecfdf5;
+      --first-border-light: #6ee7b7;
+      --upper-light: #4338ca;
+      --upper-bg-light: #eef2ff;
+      --upper-border-light: #a5b4fc;
+      --lower-light: #0369a1;
+      --lower-bg-light: #f0f9ff;
+      --lower-border-light: #7dd3fc;
+      --pass-light: #b45309;
+      --pass-bg-light: #fffbeb;
+      --pass-border-light: #fcd34d;
+      --danger-light: #be123c;
+      --danger-bg-light: #fff1f2;
+      --danger-border-light: #fda4af;
+      --focus-light: #1d4ed8;
+      --shadow-light: 0 1px 3px rgba(15, 23, 42, 0.07), 0 10px 26px -14px rgba(15, 23, 42, 0.14);
+
+      /* Dark scheme raw tokens */
+      --bg-dark: #0b1120;
+      --surface-dark: #121b2f;
+      --surface-2-dark: #192540;
+      --surface-3-dark: #223153;
+      --border-dark: #2a395c;
+      --input-border-dark: #6c80ad;
+      --text-dark: #eef2ff;
+      --muted-dark: #a5b4d4;
+      --primary-dark: #818cf8;
+      --primary-hover-dark: #6366f1;
+      --primary-fg-dark: #0b1120;
+      --accent-dark: #22d3ee;
+      --first-dark: #34d399;
+      --first-bg-dark: rgba(16, 185, 129, 0.14);
+      --first-border-dark: rgba(52, 211, 153, 0.45);
+      --upper-dark: #818cf8;
+      --upper-bg-dark: rgba(99, 102, 241, 0.16);
+      --upper-border-dark: rgba(129, 140, 248, 0.45);
+      --lower-dark: #38bdf8;
+      --lower-bg-dark: rgba(14, 165, 233, 0.14);
+      --lower-border-dark: rgba(56, 189, 248, 0.45);
+      --pass-dark: #fbbf24;
+      --pass-bg-dark: rgba(245, 158, 11, 0.14);
+      --pass-border-dark: rgba(251, 191, 36, 0.45);
+      --danger-dark: #fb7185;
+      --danger-bg-dark: rgba(244, 63, 94, 0.14);
+      --danger-border-dark: rgba(251, 113, 133, 0.45);
+      --focus-dark: #60a5fa;
+      --shadow-dark: 0 2px 6px rgba(0, 0, 0, 0.35), 0 12px 30px -14px rgba(0, 0, 0, 0.65);
+
+      /* Active semantic tokens (fallback default: light) */
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-2: var(--surface-2-light);
+      --surface-3: var(--surface-3-light);
+      --border: var(--border-light);
+      --input-border: var(--input-border-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --primary: var(--primary-light);
+      --primary-hover: var(--primary-hover-light);
+      --primary-fg: var(--primary-fg-light);
+      --accent: var(--accent-light);
+      --first: var(--first-light);
+      --first-bg: var(--first-bg-light);
+      --first-border: var(--first-border-light);
+      --upper: var(--upper-light);
+      --upper-bg: var(--upper-bg-light);
+      --upper-border: var(--upper-border-light);
+      --lower: var(--lower-light);
+      --lower-bg: var(--lower-bg-light);
+      --lower-border: var(--lower-border-light);
+      --pass: var(--pass-light);
+      --pass-bg: var(--pass-bg-light);
+      --pass-border: var(--pass-border-light);
+      --danger: var(--danger-light);
+      --danger-bg: var(--danger-bg-light);
+      --danger-border: var(--danger-border-light);
+      --focus: var(--focus-light);
+      --shadow: var(--shadow-light);
+
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 18px;
+      --space-1: 0.25rem;
+      --space-2: 0.5rem;
+      --space-3: 0.75rem;
+      --space-4: 1rem;
+      --space-5: 1.25rem;
+      --space-6: 1.5rem;
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+      color-scheme: dark;
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="light"]) {
+      color-scheme: light;
+    }
+
+    /* Fallback for browsers without light-dark() */
+    @media (prefers-color-scheme: dark) {
+      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-2: var(--surface-2-dark);
+        --surface-3: var(--surface-3-dark);
+        --border: var(--border-dark);
+        --input-border: var(--input-border-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --primary: var(--primary-dark);
+        --primary-hover: var(--primary-hover-dark);
+        --primary-fg: var(--primary-fg-dark);
+        --accent: var(--accent-dark);
+        --first: var(--first-dark);
+        --first-bg: var(--first-bg-dark);
+        --first-border: var(--first-border-dark);
+        --upper: var(--upper-dark);
+        --upper-bg: var(--upper-bg-dark);
+        --upper-border: var(--upper-border-dark);
+        --lower: var(--lower-dark);
+        --lower-bg: var(--lower-bg-dark);
+        --lower-border: var(--lower-border-dark);
+        --pass: var(--pass-dark);
+        --pass-bg: var(--pass-bg-dark);
+        --pass-border: var(--pass-border-dark);
+        --danger: var(--danger-dark);
+        --danger-bg: var(--danger-bg-dark);
+        --danger-border: var(--danger-border-dark);
+        --focus: var(--focus-dark);
+        --shadow: var(--shadow-dark);
+      }
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+      --bg: var(--bg-dark);
+      --surface: var(--surface-dark);
+      --surface-2: var(--surface-2-dark);
+      --surface-3: var(--surface-3-dark);
+      --border: var(--border-dark);
+      --input-border: var(--input-border-dark);
+      --text: var(--text-dark);
+      --muted: var(--muted-dark);
+      --primary: var(--primary-dark);
+      --primary-hover: var(--primary-hover-dark);
+      --primary-fg: var(--primary-fg-dark);
+      --accent: var(--accent-dark);
+      --first: var(--first-dark);
+      --first-bg: var(--first-bg-dark);
+      --first-border: var(--first-border-dark);
+      --upper: var(--upper-dark);
+      --upper-bg: var(--upper-bg-dark);
+      --upper-border: var(--upper-border-dark);
+      --lower: var(--lower-dark);
+      --lower-bg: var(--lower-bg-dark);
+      --lower-border: var(--lower-border-dark);
+      --pass: var(--pass-dark);
+      --pass-bg: var(--pass-bg-dark);
+      --pass-border: var(--pass-border-dark);
+      --danger: var(--danger-dark);
+      --danger-bg: var(--danger-bg-dark);
+      --danger-border: var(--danger-border-dark);
+      --focus: var(--focus-dark);
+      --shadow: var(--shadow-dark);
+    }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-2: light-dark(var(--surface-2-light), var(--surface-2-dark));
+        --surface-3: light-dark(var(--surface-3-light), var(--surface-3-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --input-border: light-dark(var(--input-border-light), var(--input-border-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --primary: light-dark(var(--primary-light), var(--primary-dark));
+        --primary-hover: light-dark(var(--primary-hover-light), var(--primary-hover-dark));
+        --primary-fg: light-dark(var(--primary-fg-light), var(--primary-fg-dark));
+        --accent: light-dark(var(--accent-light), var(--accent-dark));
+        --first: light-dark(var(--first-light), var(--first-dark));
+        --first-bg: light-dark(var(--first-bg-light), var(--first-bg-dark));
+        --first-border: light-dark(var(--first-border-light), var(--first-border-dark));
+        --upper: light-dark(var(--upper-light), var(--upper-dark));
+        --upper-bg: light-dark(var(--upper-bg-light), var(--upper-bg-dark));
+        --upper-border: light-dark(var(--upper-border-light), var(--upper-border-dark));
+        --lower: light-dark(var(--lower-light), var(--lower-dark));
+        --lower-bg: light-dark(var(--lower-bg-light), var(--lower-bg-dark));
+        --lower-border: light-dark(var(--lower-border-light), var(--lower-border-dark));
+        --pass: light-dark(var(--pass-light), var(--pass-dark));
+        --pass-bg: light-dark(var(--pass-bg-light), var(--pass-bg-dark));
+        --pass-border: light-dark(var(--pass-border-light), var(--pass-border-dark));
+        --danger: light-dark(var(--danger-light), var(--danger-dark));
+        --danger-bg: light-dark(var(--danger-bg-light), var(--danger-bg-dark));
+        --danger-border: light-dark(var(--danger-border-light), var(--danger-border-dark));
+        --focus: light-dark(var(--focus-light), var(--focus-dark));
+        accent-color: var(--primary);
+        scrollbar-color: light-dark(#94a3b8, #475569) light-dark(#e2e8f0, #121b2f);
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-family: system-ui, -apple-system, "Noto Sans Sinhala", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-block-size: 100svh;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(99, 102, 241, 0.08), transparent 40%),
+        radial-gradient(circle at 88% 8%, rgba(34, 211, 238, 0.08), transparent 38%),
+        var(--bg);
+      color: var(--text);
+    }
+
+    a {
+      color: inherit;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+
+    .skip-link {
+      position: absolute;
+      inset-block-start: -100%;
+      inset-inline-start: 0.75rem;
+      z-index: 100;
+      padding: 0.65rem 1rem;
+      border-radius: var(--radius-sm);
+      background: var(--primary);
+      color: var(--primary-fg);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .skip-link:focus {
+      inset-block-start: 0.75rem;
+    }
+
+    .container {
+      max-inline-size: 1180px;
+      margin-inline: auto;
+      padding-inline: 0.9rem;
+    }
+
+    @media (min-width: 640px) {
+      .container {
+        padding-inline: 1.25rem;
+      }
+    }
+
+    /* Header */
+    .site-header {
+      border-block-end: 1px solid var(--border);
+      background: var(--surface);
+      padding-block: 0.85rem;
+    }
+
+    .header-inner {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    @media (min-width: 820px) {
+      .header-inner {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .header-left {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      min-inline-size: 0;
+    }
+
+    .top-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .nav-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.32rem 0.68rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.8rem;
+      font-weight: 600;
+      min-block-size: 32px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .nav-pill:hover {
+      border-color: var(--primary);
+      background: var(--surface-3);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      min-inline-size: 0;
+    }
+
+    .brand-logo {
+      flex: none;
+      inline-size: 42px;
+      block-size: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #4f46e5, #06b6d4);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 0.98rem;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 4px 12px -4px rgba(79, 70, 229, 0.5);
+    }
+
+    .brand-text {
+      min-inline-size: 0;
+    }
+
+    .brand-text h1 {
+      margin: 0;
+      font-size: clamp(1.05rem, 2.5vw, 1.32rem);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-sub {
+      margin: 0.12rem 0 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.42rem;
+      min-block-size: 42px;
+      padding: 0.48rem 0.9rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      border-color: var(--input-border);
+      background: var(--surface-3);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-fg);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .btn-danger {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+      color: var(--danger);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: transparent;
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--surface-2);
+      border-color: var(--border);
+    }
+
+    .btn-sm {
+      min-block-size: 36px;
+      padding: 0.34rem 0.65rem;
+      font-size: 0.8rem;
+    }
+
+    .btn-icon {
+      inline-size: 42px;
+      padding: 0;
+    }
+
+    .btn-icon-sm {
+      inline-size: 36px;
+      block-size: 36px;
+      min-block-size: 36px;
+      padding: 0;
+    }
+
+    /* Theme icon visibility */
+    .theme-icon-sun,
+    .theme-label-light {
+      display: none;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-icon-moon,
+      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-label-dark {
+        display: none;
+      }
+      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-icon-sun,
+      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-label-light {
+        display: inline;
+      }
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-icon-moon,
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-label-dark {
+      display: none;
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-icon-sun,
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-label-light {
+      display: inline;
+    }
+
+    /* Main layout */
+    main {
+      padding-block: 1rem 2.5rem;
+    }
+
+    .main-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1rem;
+      box-shadow: var(--shadow);
+      min-inline-size: 0;
+    }
+
+    @media (min-width: 640px) {
+      .card {
+        padding: 1.2rem;
+      }
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.6rem;
+      margin-block-end: 0.9rem;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.02rem;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .card-sub {
+      margin: 0.15rem 0 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    /* Scale & Semester toolbar */
+    .toolbar-card {
+      padding: 0.8rem 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .toolbar-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+    }
+
+    .scale-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.22rem;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .scale-btn {
+      min-block-size: 34px;
+      padding: 0.28rem 0.72rem;
+      border-radius: 9px;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .scale-btn[aria-pressed="true"] {
+      background: var(--primary);
+      color: var(--primary-fg);
+    }
+
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    /* Semester Tabs */
+    .sem-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      border-block-start: 1px solid var(--border);
+      padding-block-start: 0.65rem;
+    }
+
+    .sem-tablist {
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      overflow-x: auto;
+      scroll-snap-type: inline proximity;
+      scrollbar-width: thin;
+      min-inline-size: 0;
+    }
+
+    .sem-tab {
+      position: relative;
+      flex: none;
+      scroll-snap-align: start;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      min-block-size: 40px;
+      padding: 0.4rem 0.8rem;
+      border: 0;
+      border-radius: 10px 10px 0 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .sem-tab:hover {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+
+    .sem-tab[aria-selected="true"] {
+      color: var(--primary);
+      background: var(--surface-2);
+    }
+
+    .sem-tab[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      border-block-end: 3px solid var(--primary);
+    }
+
+    .sem-tab-count {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.08rem 0.42rem;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sem-tab[aria-selected="true"] .sem-tab-count {
+      color: var(--primary);
+      border-color: var(--upper-border);
+    }
+
+    .sem-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .sem-ctrl-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.75rem;
+    }
+
+    @media (min-width: 480px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (min-width: 960px) {
+      .kpi-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-inline-start-width: 4px;
+      border-radius: var(--radius-md);
+      padding: 0.9rem 1rem;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      min-inline-size: 0;
+    }
+
+    .kpi-card--sgpa { border-inline-start-color: var(--accent); }
+    .kpi-card--cgpa { border-inline-start-color: var(--primary); }
+    .kpi-card--credits { border-inline-start-color: var(--lower); }
+    .kpi-card--standing { border-inline-start-color: var(--muted); }
+
+    .kpi-card--first { border-inline-start-color: var(--first); }
+    .kpi-card--upper { border-inline-start-color: var(--upper); }
+    .kpi-card--lower { border-inline-start-color: var(--lower); }
+    .kpi-card--pass { border-inline-start-color: var(--pass); }
+    .kpi-card--danger { border-inline-start-color: var(--danger); }
+
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+    }
+
+    .kpi-label {
+      margin: 0;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--muted);
+      line-height: 1.3;
+    }
+
+    .kpi-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.14rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.71rem;
+      font-weight: 700;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .kpi-pill--first { background: var(--first-bg); border-color: var(--first-border); color: var(--first); }
+    .kpi-pill--upper { background: var(--upper-bg); border-color: var(--upper-border); color: var(--upper); }
+    .kpi-pill--lower { background: var(--lower-bg); border-color: var(--lower-border); color: var(--lower); }
+    .kpi-pill--pass { background: var(--pass-bg); border-color: var(--pass-border); color: var(--pass); }
+    .kpi-pill--danger { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
+
+    .kpi-value {
+      margin: 0;
+      font-size: clamp(1.38rem, 2.5vw, 1.75rem);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+
+    .kpi-value--sm {
+      font-size: clamp(1.05rem, 2vw, 1.28rem);
+    }
+
+    .kpi-meta {
+      margin: 0;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    /* Main Workspace Grid */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1rem;
+      align-items: start;
+    }
+
+    @media (min-width: 960px) {
+      .workspace-grid {
+        grid-template-columns: minmax(330px, 385px) minmax(0, 1fr);
+      }
+    }
+
+    .col-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      min-inline-size: 0;
+    }
+
+    /* Forms */
+    .form-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.28rem;
+      min-inline-size: 0;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.75rem;
+    }
+
+    @media (min-width: 420px) {
+      .field-row {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .field label {
+      font-size: 0.83rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .required-mark {
+      color: var(--danger);
+      margin-inline-start: 0.18rem;
+    }
+
+    .field-hint {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .control {
+      inline-size: 100%;
+      min-block-size: 46px;
+      padding: 0.55rem 0.78rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--input-border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: max(1rem, 1em);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .control:hover {
+      border-color: var(--text);
+    }
+
+    :is(.control:user-invalid, .control.user-invalid-fallback, .control[aria-invalid="true"]) {
+      border-color: var(--danger);
+      box-shadow: 0 0 0 1px var(--danger);
+    }
+
+    .error-msg {
+      display: none;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--danger);
+      margin-block-start: 0.1rem;
+    }
+
+    :is(.control:user-invalid, .control.user-invalid-fallback, .control[aria-invalid="true"]) + .error-msg {
+      display: block;
+    }
+
+    .error-msg.visible {
+      display: block;
+    }
+
+    .edit-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: var(--radius-sm);
+      background: var(--upper-bg);
+      border: 1px solid var(--upper-border);
+      color: var(--upper);
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .edit-banner[hidden] {
+      display: none;
+    }
+
+    .form-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .form-actions .btn-primary {
+      flex: 1 1 180px;
+    }
+
+    /* Visual Analytics */
+    .analytics-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1rem;
+    }
+
+    @media (min-width: 700px) {
+      .analytics-grid {
+        grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+        align-items: center;
+      }
+    }
+
+    .gauge-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.65rem;
+      border-radius: var(--radius-md);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .gauge-svg {
+      inline-size: 100%;
+      max-inline-size: 240px;
+      block-size: auto;
+      display: block;
+    }
+
+    .gauge-mode-switch {
+      display: inline-flex;
+      gap: 0.25rem;
+      padding: 0.18rem;
+      border-radius: 9px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .gauge-mode-btn {
+      min-block-size: 30px;
+      padding: 0.18rem 0.62rem;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .gauge-mode-btn[aria-pressed="true"] {
+      background: var(--primary);
+      color: var(--primary-fg);
+    }
+
+    .gauge-progress {
+      transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.25s ease;
+    }
+
+    .dist-box {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      min-inline-size: 0;
+    }
+
+    .dist-svg-wrap {
+      inline-size: 100%;
+      overflow-x: auto;
+      padding-block-end: 0.2rem;
+    }
+
+    .dist-svg {
+      inline-size: 100%;
+      min-inline-size: 300px;
+      block-size: auto;
+      display: block;
+    }
+
+    /* Table Toolbar & Responsive Table */
+    .table-tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      margin-block-end: 0.75rem;
+    }
+
+    .table-tools .search-input {
+      flex: 1 1 180px;
+      min-block-size: 40px;
+      font-size: 0.88rem;
+    }
+
+    .table-tools .sort-select {
+      flex: 0 1 175px;
+      min-block-size: 40px;
+      font-size: 0.85rem;
+    }
+
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(560px, 75vh);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      container-type: inline-size;
+      background: var(--surface);
+    }
+
+    .modules-table {
+      inline-size: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.88rem;
+    }
+
+    .modules-table caption {
+      text-align: start;
+      padding: 0.55rem 0.85rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface-2);
+      border-block-end: 1px solid var(--border);
+    }
+
+    .modules-table thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: var(--surface-2);
+    }
+
+    .modules-table th,
+    .modules-table td {
+      padding: 0.65rem 0.75rem;
+      border-block-end: 1px solid var(--border);
+      text-align: start;
+      vertical-align: middle;
+    }
+
+    .modules-table thead th {
+      font-size: 0.75rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .modules-table tbody th {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 1;
+      background: var(--surface);
+      font-weight: 700;
+      color: var(--text);
+      min-inline-size: 150px;
+    }
+
+    .modules-table tbody tr:hover td,
+    .modules-table tbody tr:hover th {
+      background: var(--surface-2);
+    }
+
+    .modules-table .num-col {
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .modules-table tfoot td,
+    .modules-table tfoot th {
+      background: var(--surface-2);
+      font-weight: 800;
+      border-block-end: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .subject-cell-title {
+      display: block;
+      line-height: 1.3;
+    }
+
+    .subject-cell-sem {
+      display: inline-block;
+      margin-block-start: 0.16rem;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .grade-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-inline-size: 42px;
+      padding: 0.18rem 0.48rem;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 0.8rem;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .grade-badge--first { background: var(--first-bg); border-color: var(--first-border); color: var(--first); }
+    .grade-badge--upper { background: var(--upper-bg); border-color: var(--upper-border); color: var(--upper); }
+    .grade-badge--lower { background: var(--lower-bg); border-color: var(--lower-border); color: var(--lower); }
+    .grade-badge--pass { background: var(--pass-bg); border-color: var(--pass-border); color: var(--pass); }
+    .grade-badge--danger { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
+
+    .row-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      justify-content: flex-end;
+    }
+
+    /* Mobile stacked card view via @container query */
+    @container (width < 600px) {
+      .modules-table {
+        --label-2: "Credits / ක්‍රෙඩිට්";
+        --label-3: "Grade / ශ්‍රේණිය";
+        --label-4: "GP";
+        --label-5: "Quality Pts";
+        --label-6: "Actions";
+      }
+
+      .modules-table,
+      .modules-table thead,
+      .modules-table tbody,
+      .modules-table tfoot,
+      .modules-table tr,
+      .modules-table th,
+      .modules-table td {
+        display: block;
+      }
+
+      .modules-table thead {
+        display: none;
+      }
+
+      .modules-table tbody tr {
+        margin: 0.65rem;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        overflow: hidden;
+        background: var(--surface);
+      }
+
+      .modules-table tbody th {
+        position: static;
+        background: var(--surface-2);
+        border-block-end: 1px solid var(--border);
+        padding: 0.6rem 0.75rem;
+      }
+
+      .modules-table tbody td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding: 0.48rem 0.75rem;
+        text-align: end;
+      }
+
+      .modules-table tbody td:last-child {
+        border-block-end: 0;
+        background: var(--surface-2);
+      }
+
+      .modules-table tbody td:nth-child(2)::before { content: var(--label-2); font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+      .modules-table tbody td:nth-child(3)::before { content: var(--label-3); font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+      .modules-table tbody td:nth-child(4)::before { content: var(--label-4); font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+      .modules-table tbody td:nth-child(5)::before { content: var(--label-5); font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+      .modules-table tbody td:nth-child(6)::before { content: var(--label-6); font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+
+      .modules-table tfoot tr {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        padding: 0.65rem 0.85rem;
+        background: var(--surface-2);
+        border-block-start: 1px solid var(--border);
+      }
+
+      .modules-table tfoot th,
+      .modules-table tfoot td {
+        border: 0;
+        padding: 0.2rem 0.35rem;
+      }
+    }
+
+    .empty-state {
+      padding: 2rem 1rem;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.65rem;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface-2);
+    }
+
+    .empty-state[hidden] {
+      display: none;
+    }
+
+    .empty-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .empty-desc {
+      margin: 0;
+      font-size: 0.84rem;
+      color: var(--muted);
+      max-inline-size: 400px;
+    }
+
+    /* What-If Target GPA Calculator */
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-block-start: 0.15rem;
+    }
+
+    .preset-btn {
+      min-block-size: 30px;
+      padding: 0.22rem 0.58rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .whatif-result {
+      margin-block-start: 0.85rem;
+      padding: 0.9rem 1rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .whatif-result--ok {
+      background: var(--first-bg);
+      border-color: var(--first-border);
+    }
+
+    .whatif-result--info {
+      background: var(--upper-bg);
+      border-color: var(--upper-border);
+    }
+
+    .whatif-result--warn {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+    }
+
+    .whatif-headline {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .whatif-detail {
+      margin: 0;
+      font-size: 0.82rem;
+      color: var(--text);
+    }
+
+    .whatif-bar-svg {
+      inline-size: 100%;
+      block-size: 12px;
+      border-radius: 999px;
+      overflow: hidden;
+      display: block;
+    }
+
+    /* Reference Grade Scale table */
+    .scale-ref-details summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.88rem;
+      padding-block: 0.25rem;
+      list-style-position: inside;
+    }
+
+    .scale-chips {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+      gap: 0.4rem;
+      margin-block-start: 0.7rem;
+    }
+
+    .scale-chip {
+      padding: 0.42rem 0.35rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .scale-chip-grade {
+      display: block;
+      font-weight: 800;
+      font-size: 0.88rem;
+    }
+
+    .scale-chip-pt {
+      display: block;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    /* Dialogs */
+    dialog {
+      inline-size: min(440px, calc(100vw - 1.5rem));
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 24px 60px -16px rgba(0, 0, 0, 0.55);
+    }
+
+    dialog:modal {
+      overscroll-behavior: contain;
+    }
+
+    dialog::backdrop {
+      background: rgba(15, 23, 42, 0.62);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+
+    .dialog-title {
+      margin: 0 0 0.4rem;
+      font-size: 1.12rem;
+      font-weight: 800;
+    }
+
+    .dialog-desc {
+      margin: 0 0 1rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .dialog-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 0.5rem;
+      margin-block-start: 1.1rem;
+    }
+
+    /* Toast notification */
+    .toast-region {
+      position: fixed;
+      inset-block-end: 1rem;
+      inset-inline-start: 50%;
+      transform: translateX(-50%);
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.65rem 0.95rem;
+      border-radius: var(--radius-md);
+      background: var(--text);
+      color: var(--bg);
+      font-size: 0.85rem;
+      font-weight: 600;
+      box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.45);
+      max-inline-size: calc(100vw - 1.5rem);
+    }
+
+    .toast-region[hidden] {
+      display: none;
+    }
+
+    .toast-undo-btn {
+      padding: 0.25rem 0.6rem;
+      border-radius: 7px;
+      border: 1px solid currentColor;
+      background: transparent;
+      color: inherit;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* Footer */
+    .site-footer {
+      border-block-start: 1px solid var(--border);
+      background: var(--surface);
+      padding-block: 1.15rem;
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .site-footer p {
+      margin: 0.2rem 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="header-left">
+        <nav class="top-nav" aria-label="Site navigation">
+          <a href="../../index.html" class="nav-pill">← MS Development Home</a>
+          <a href="../../dashboard/index.html" class="nav-pill">📊 Dashboard</a>
+        </nav>
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">MS</div>
+          <div class="brand-text">
+            <h1>MS Development — GPA Calculator (GPA ගණකය)</h1>
+            <p class="brand-sub">Sri Lankan University 4.0 / 4.2 Scale • Offline-first (Rs. 0)</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" class="btn" id="export-csv-btn" aria-label="Export all semesters and modules as CSV file">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span>Export CSV</span>
+        </button>
+
+        <button type="button" class="btn btn-icon" id="theme-toggle-btn">
+          <svg class="theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+          <svg class="theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="5"/>
+            <line x1="12" y1="1" x2="12" y2="3"/>
+            <line x1="12" y1="21" x2="12" y2="23"/>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+            <line x1="1" y1="12" x2="3" y2="12"/>
+            <line x1="21" y1="12" x2="23" y2="12"/>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+          </svg>
+          <span class="visually-hidden theme-label-dark">Switch to dark theme</span>
+          <span class="visually-hidden theme-label-light">Switch to light theme</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container">
+    <div class="main-stack">
+      <!-- Scale & Semester Selector Toolbar -->
+      <section class="card toolbar-card" aria-label="Grading scale and semester controls">
+        <div class="toolbar-top">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.55rem;">
+            <span style="font-size:0.8rem; font-weight:700; color:var(--muted);">පරිමාණය / Scale:</span>
+            <div class="scale-switch" role="group" aria-label="GPA scale selection">
+              <button type="button" class="scale-btn" id="scale-40-btn" aria-pressed="true">4.0 Scale</button>
+              <button type="button" class="scale-btn" id="scale-42-btn" aria-pressed="false">4.2 Scale (A+)</button>
+            </div>
+          </div>
+
+          <div class="toolbar-actions">
+            <button type="button" class="btn btn-sm" id="load-sample-btn">📚 Load Sample / නියැදිය</button>
+            <button type="button" class="btn btn-sm btn-danger" id="reset-all-btn">↺ Reset</button>
+          </div>
+        </div>
+
+        <div class="sem-bar">
+          <div class="sem-tablist" id="sem-tablist" role="tablist" aria-label="Semesters / සෙමෙස්ටර්"></div>
+          <button type="button" class="btn btn-sm btn-primary" id="add-sem-btn">+ Add Semester</button>
+        </div>
+
+        <div class="sem-meta-row">
+          <span id="sem-context-label" aria-live="polite">All Semesters View</span>
+          <div class="sem-ctrl-group">
+            <button type="button" class="btn btn-sm" id="rename-sem-btn" disabled>✎ Rename / නම වෙනස්</button>
+            <button type="button" class="btn btn-sm btn-danger" id="delete-sem-btn" disabled>🗑 Delete Semester</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live KPI Cards -->
+      <section aria-labelledby="kpi-heading">
+        <h2 id="kpi-heading" class="visually-hidden">GPA Summary Cards (GPA සාරාංශය)</h2>
+        <div class="kpi-grid">
+          <article class="kpi-card kpi-card--sgpa">
+            <div class="kpi-top">
+              <h3 class="kpi-label" id="kpi-sgpa-label">සෙමෙස්ටර් GPA / Current SGPA</h3>
+              <span class="kpi-pill" id="kpi-sgpa-credits">0 cr</span>
+            </div>
+            <p class="kpi-value" id="kpi-sgpa">0.00</p>
+            <p class="kpi-meta" id="kpi-sgpa-meta">Add modules to calculate</p>
+          </article>
+
+          <article class="kpi-card kpi-card--cgpa">
+            <div class="kpi-top">
+              <h3 class="kpi-label">සමුච්චිත GPA / Cumulative CGPA</h3>
+              <span class="kpi-pill" id="kpi-scale-pill">/ 4.00</span>
+            </div>
+            <p class="kpi-value" id="kpi-cgpa">0.00</p>
+            <p class="kpi-meta" id="kpi-cgpa-meta">Across all semesters</p>
+          </article>
+
+          <article class="kpi-card kpi-card--credits">
+            <div class="kpi-top">
+              <h3 class="kpi-label">මුළු ක්‍රෙඩිට් / Total Credits</h3>
+              <span class="kpi-pill" id="kpi-modules-pill">0 modules</span>
+            </div>
+            <p class="kpi-value" id="kpi-credits">0</p>
+            <p class="kpi-meta" id="kpi-credits-meta">0.00 quality points</p>
+          </article>
+
+          <article class="kpi-card kpi-card--standing" id="kpi-standing-card">
+            <div class="kpi-top">
+              <h3 class="kpi-label">පන්ති සාමර්ථ්‍යය / Class Standing</h3>
+              <span class="kpi-pill" id="kpi-standing-badge">—</span>
+            </div>
+            <p class="kpi-value kpi-value--sm" id="kpi-standing">Not Calculated</p>
+            <p class="kpi-meta" id="kpi-standing-meta">දත්ත නැත • Add graded modules</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Workspace Grid -->
+      <div class="workspace-grid">
+        <!-- Left Column: Add/Edit Module + What-If Calculator -->
+        <div class="col-stack">
+          <section class="card" aria-labelledby="module-form-heading">
+            <div class="card-header">
+              <div>
+                <h2 id="module-form-heading" class="card-title">විෂයයක් එක් කරන්න / Add Module</h2>
+                <p class="card-sub">Browser එකේම save වේ • Auto-saved locally</p>
+              </div>
+            </div>
+
+            <div id="edit-banner" class="edit-banner" hidden>
+              <span id="edit-banner-text">Editing module</span>
+              <button type="button" class="btn btn-sm" id="cancel-edit-btn">Cancel</button>
+            </div>
+
+            <form id="module-form" class="form-stack" novalidate style="margin-block-start:0.5rem;">
+              <div class="field">
+                <label for="mod-semester">සෙමෙස්ටරය / Semester<span class="required-mark" aria-hidden="true">*</span></label>
+                <select id="mod-semester" class="control" required></select>
+              </div>
+
+              <div class="field">
+                <label for="mod-name">විෂයයේ නම / Subject Name<span class="required-mark" aria-hidden="true">*</span></label>
+                <input
+                  type="text"
+                  id="mod-name"
+                  class="control"
+                  maxlength="80"
+                  placeholder="උදා: Data Structures / දත්ත ව්‍යුහ"
+                  aria-describedby="mod-name-hint"
+                  data-error="mod-name-error"
+                  enterkeyhint="next"
+                  required
+                >
+                <span id="mod-name-hint" class="field-hint">Example: CS101 Programming Fundamentals</span>
+                <div id="mod-name-error" class="error-msg">
+                  <span role="img" aria-label="Error">❌</span> Please enter a subject name (විෂයයේ නම ඇතුළත් කරන්න).
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div class="field">
+                  <label for="mod-credits">ක්‍රෙඩිට් / Credits<span class="required-mark" aria-hidden="true">*</span></label>
+                  <input
+                    type="number"
+                    id="mod-credits"
+                    class="control"
+                    inputmode="decimal"
+                    min="0.5"
+                    max="20"
+                    step="0.5"
+                    placeholder="3"
+                    aria-describedby="mod-credits-hint"
+                    data-error="mod-credits-error"
+                    enterkeyhint="next"
+                    required
+                  >
+                  <span id="mod-credits-hint" class="field-hint">0.5 – 20 (decimals OK)</span>
+                  <div id="mod-credits-error" class="error-msg">
+                    <span role="img" aria-label="Error">❌</span> Enter valid credits between 0.5 and 20.
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="mod-grade">ශ්‍රේණිය / Grade<span class="required-mark" aria-hidden="true">*</span></label>
+                  <select id="mod-grade" class="control" required></select>
+                </div>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="mod-submit-btn">+ Add Module / විෂය එක් කරන්න</button>
+              </div>
+              <p id="form-status" class="field-hint" role="status" aria-live="polite" style="margin:0;"></p>
+            </form>
+          </section>
+
+          <!-- What-If Target GPA Calculator -->
+          <section class="card" aria-labelledby="whatif-heading">
+            <div class="card-header">
+              <div>
+                <h2 id="whatif-heading" class="card-title">ඉලක්කගත GPA ගණකය / What-If Target GPA</h2>
+                <p class="card-sub">ඉතිරි ක්‍රෙඩිට් වලින් අවශ්‍ය සාමාන්‍ය GPA ගණනය කරන්න</p>
+              </div>
+              <button type="button" class="btn btn-sm" id="whatif-sync-btn" title="Use live CGPA and completed credits">Use Live</button>
+            </div>
+
+            <div class="form-stack">
+              <div class="field-row">
+                <div class="field">
+                  <label for="wi-current-gpa">වත්මන් CGPA / Current</label>
+                  <input type="number" id="wi-current-gpa" class="control" inputmode="decimal" min="0" max="4.2" step="0.01" placeholder="3.20">
+                </div>
+                <div class="field">
+                  <label for="wi-completed">අවසන් ක්‍රෙඩිට් / Completed</label>
+                  <input type="number" id="wi-completed" class="control" inputmode="decimal" min="0" max="300" step="0.5" placeholder="60">
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div class="field">
+                  <label for="wi-target">ඉලක්ක CGPA / Target</label>
+                  <input type="number" id="wi-target" class="control" inputmode="decimal" min="0" max="4.2" step="0.01" value="3.70">
+                </div>
+                <div class="field">
+                  <label for="wi-remaining">ඉතිරි ක්‍රෙඩිට් / Remaining</label>
+                  <input type="number" id="wi-remaining" class="control" inputmode="decimal" min="0.5" max="200" step="0.5" value="30">
+                </div>
+              </div>
+
+              <div class="preset-row" aria-label="Target GPA class presets">
+                <button type="button" class="preset-btn" data-target="3.70">First Class (3.70)</button>
+                <button type="button" class="preset-btn" data-target="3.30">2nd Upper (3.30)</button>
+                <button type="button" class="preset-btn" data-target="3.00">2nd Lower (3.00)</button>
+                <button type="button" class="preset-btn" data-target="2.00">Pass (2.00)</button>
+              </div>
+            </div>
+
+            <div id="whatif-result" class="whatif-result" aria-live="polite">
+              <p class="whatif-headline" id="whatif-headline">Enter values to calculate</p>
+              <p class="whatif-detail" id="whatif-detail">See the average GPA needed in your remaining credits.</p>
+              <svg class="whatif-bar-svg" id="whatif-bar-svg" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="Progress toward target CGPA">
+                <rect x="0" y="0" width="100" height="8" fill="var(--border)"></rect>
+                <rect id="whatif-bar-fill" x="0" y="0" width="0" height="8" fill="var(--primary)"></rect>
+              </svg>
+            </div>
+          </section>
+
+          <!-- Grade Scale Reference -->
+          <section class="card" aria-label="Sri Lankan University Grade Scale reference">
+            <details class="scale-ref-details">
+              <summary>ශ්‍රී ලංකා විශ්වවිද්‍යාල ශ්‍රේණි පරිමාණය / Grade Point Reference</summary>
+              <p class="card-sub" id="scale-ref-note">Currently showing 4.0 Scale (A+ = 4.0).</p>
+              <div class="scale-chips" id="scale-chips"></div>
+            </details>
+          </section>
+        </div>
+
+        <!-- Right Column: SVG Gauge + Grade Distribution + Modules Table -->
+        <div class="col-stack">
+          <section class="card" aria-labelledby="analytics-heading">
+            <div class="card-header">
+              <div>
+                <h2 id="analytics-heading" class="card-title">GPA විශ්ලේෂණය / Visual Analytics</h2>
+                <p class="card-sub" id="analytics-sub">Pure SVG gauge &amp; grade distribution</p>
+              </div>
+              <div class="gauge-mode-switch" role="group" aria-label="Gauge display mode">
+                <button type="button" class="gauge-mode-btn" id="gauge-cgpa-btn" aria-pressed="true">CGPA</button>
+                <button type="button" class="gauge-mode-btn" id="gauge-sgpa-btn" aria-pressed="false">Selected</button>
+              </div>
+            </div>
+
+            <div class="analytics-grid">
+              <div class="gauge-box">
+                <svg class="gauge-svg" id="gpa-gauge-svg" viewBox="0 0 240 172" role="img" aria-label="GPA gauge meter showing 0.00 out of 4.00">
+                  <g id="gauge-ticks"></g>
+                  <path id="gauge-track" d="M 30 128 A 90 90 0 1 1 210 128" fill="none" stroke="var(--border)" stroke-width="18" stroke-linecap="round"></path>
+                  <path id="gauge-progress" class="gauge-progress" d="M 30 128 A 90 90 0 1 1 210 128" fill="none" stroke="var(--primary)" stroke-width="18" stroke-linecap="round"></path>
+                  <text id="gauge-score-text" x="120" y="99" text-anchor="middle" fill="var(--text)" font-size="38" font-weight="800">0.00</text>
+                  <text id="gauge-max-text" x="120" y="121" text-anchor="middle" fill="var(--muted)" font-size="12.5" font-weight="700">CGPA / 4.00</text>
+                  <text id="gauge-label-text" x="120" y="152" text-anchor="middle" fill="var(--muted)" font-size="12" font-weight="700">Not Calculated</text>
+                </svg>
+              </div>
+
+              <div class="dist-box">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem;">
+                  <strong style="font-size:0.86rem;">ශ්‍රේණි ව්‍යාප්තිය / Grade Distribution</strong>
+                  <span id="dist-scope-label" class="field-hint">0 modules</span>
+                </div>
+                <div class="dist-svg-wrap">
+                  <svg class="dist-svg" id="dist-chart-svg" viewBox="0 0 420 175" role="img" aria-label="Grade distribution bar chart"></svg>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="modules-heading">
+            <div class="card-header">
+              <div>
+                <h2 id="modules-heading" class="card-title">විෂය ලැයිස්තුව / Modules List</h2>
+                <p class="card-sub" id="modules-sub">Showing 0 modules</p>
+              </div>
+            </div>
+
+            <div class="table-tools">
+              <label for="search-input" class="visually-hidden">Search modules</label>
+              <input type="search" id="search-input" class="control search-input" placeholder="🔍 Search subject / විෂය සොයන්න...">
+
+              <label for="sort-select" class="visually-hidden">Sort modules</label>
+              <select id="sort-select" class="control sort-select">
+                <option value="order">Order Added (පිළිවෙළ)</option>
+                <option value="gp-desc">Grade: High → Low</option>
+                <option value="gp-asc">Grade: Low → High</option>
+                <option value="credits-desc">Credits: High → Low</option>
+                <option value="name-asc">Subject: A → Z</option>
+              </select>
+            </div>
+
+            <div id="empty-state" class="empty-state">
+              <p class="empty-title">තවම විෂයයන් නැත / No modules yet</p>
+              <p class="empty-desc">Use the form to add your university modules, or load a sample Sri Lankan degree semester to try everything immediately.</p>
+              <button type="button" class="btn btn-primary" id="empty-sample-btn">📚 Load Sample Semesters</button>
+            </div>
+
+            <div id="table-wrapper" class="table-wrapper" tabindex="0" role="region" aria-labelledby="modules-table-caption" hidden>
+              <table class="modules-table">
+                <caption id="modules-table-caption">Modules and GPA breakdown</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Subject / විෂයය</th>
+                    <th scope="col" class="num-col">Credits</th>
+                    <th scope="col" style="text-align:center;">Grade</th>
+                    <th scope="col" class="num-col">GP</th>
+                    <th scope="col" class="num-col">Quality Pts</th>
+                    <th scope="col" style="text-align:end;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="modules-tbody"></tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row" id="tfoot-label">Total</th>
+                    <td class="num-col" id="tfoot-credits">0</td>
+                    <td style="text-align:center;" id="tfoot-gpa">GPA 0.00</td>
+                    <td class="num-col">—</td>
+                    <td class="num-col" id="tfoot-qp">0.00</td>
+                    <td></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p><strong>Built autonomously by MS Development AI Team (Roshan &amp; Sithumi) • Rs. 0 Stack</strong></p>
+      <p>Zero external dependencies • 100% private in browser <code>localStorage</code> • Sinhala &amp; English</p>
+    </div>
+  </footer>
+
+  <!-- Native Dialog: Semester Add / Rename -->
+  <dialog id="sem-dialog" closedby="any" aria-labelledby="sem-dialog-title">
+    <h1 id="sem-dialog-title" class="dialog-title">Add Semester</h1>
+    <p id="sem-dialog-desc" class="dialog-desc">Enter a name for this semester (e.g. Year 1 Semester 2).</p>
+    <form id="sem-dialog-form" class="form-stack" novalidate>
+      <div class="field">
+        <label for="sem-name-input">Semester Name / සෙමෙස්ටර් නම</label>
+        <input type="text" id="sem-name-input" class="control" maxlength="50" required autofocus placeholder="Year 1 Semester 2">
+        <div id="sem-name-error" class="error-msg">
+          <span role="img" aria-label="Error">❌</span> Please enter a semester name.
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="sem-dialog-cancel">Cancel / අවලංගු</button>
+        <button type="submit" class="btn btn-primary" id="sem-dialog-save">Save / සුරකින්න</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Native Dialog: Confirm destructive / replace action -->
+  <dialog id="confirm-dialog" closedby="closerequest" aria-labelledby="confirm-dialog-title">
+    <h1 id="confirm-dialog-title" class="dialog-title">Confirm Action</h1>
+    <p id="confirm-dialog-desc" class="dialog-desc">Are you sure?</p>
+    <form method="dialog" class="dialog-actions">
+      <button value="cancel" class="btn" id="confirm-cancel-btn" autofocus>Cancel / අවලංගු</button>
+      <button value="confirm" class="btn btn-danger" id="confirm-ok-btn">Confirm / තහවුරු</button>
+    </form>
+  </dialog>
+
+  <!-- Live Toast with optional Undo -->
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite" hidden>
+    <span id="toast-text"></span>
+    <button type="button" class="toast-undo-btn" id="toast-undo-btn" hidden>Undo</button>
+  </div>
+
+  <!-- Screen reader validation announcer -->
+  <div id="a11y-announcer" class="visually-hidden" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var STORAGE_KEY = 'ms-dev-gpa-calculator-v1';
+      var THEME_KEY = 'ms-dev-gpa-color-scheme';
+      var ALL_SEMESTERS_ID = '__all__';
+      var SVG_NS = 'http://www.w3.org/2000/svg';
+
+      var GRADE_ORDER = ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'E/F'];
+
+      var GRADE_POINTS_40 = {
+        'A+': 4.0, 'A': 4.0, 'A-': 3.7,
+        'B+': 3.3, 'B': 3.0, 'B-': 2.7,
+        'C+': 2.3, 'C': 2.0, 'C-': 1.7,
+        'D+': 1.3, 'D': 1.0, 'E/F': 0.0
+      };
+
+      var GRADE_POINTS_42 = {
+        'A+': 4.2, 'A': 4.0, 'A-': 3.7,
+        'B+': 3.3, 'B': 3.0, 'B-': 2.7,
+        'C+': 2.3, 'C': 2.0, 'C-': 1.7,
+        'D+': 1.3, 'D': 1.0, 'E/F': 0.0
+      };
+
+      /* Helper: create DOM elements safely using textContent and createElement */
+      function el(tag, attrs, children) {
+        var node = document.createElement(tag);
+        if (attrs) {
+          Object.keys(attrs).forEach(function (k) {
+            var v = attrs[k];
+            if (v === null || v === undefined || v === false) return;
+            if (k === 'textContent') node.textContent = String(v);
+            else if (k === 'className') node.className = String(v);
+            else if (v === true) node.setAttribute(k, '');
+            else node.setAttribute(k, String(v));
+          });
+        }
+        if (Array.isArray(children)) {
+          children.forEach(function (c) {
+            if (c !== null && c !== undefined) {
+              node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+            }
+          });
+        }
+        return node;
+      }
+
+      function svgEl(tag, attrs, text) {
+        var node = document.createElementNS(SVG_NS, tag);
+        if (attrs) {
+          Object.keys(attrs).forEach(function (k) {
+            if (attrs[k] !== null && attrs[k] !== undefined) {
+              node.setAttribute(k, String(attrs[k]));
+            }
+          });
+        }
+        if (text !== undefined && text !== null) {
+          node.textContent = String(text);
+        }
+        return node;
+      }
+
+      function clearNode(node) {
+        while (node.firstChild) {
+          node.removeChild(node.firstChild);
+        }
+      }
+
+      function createId(prefix) {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+          return (prefix ? prefix + '-' : '') + window.crypto.randomUUID();
+        }
+        return (prefix ? prefix + '-' : '') + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+      }
+
+      function getGradeMap(scale) {
+        return scale === 4.2 ? GRADE_POINTS_42 : GRADE_POINTS_40;
+      }
+
+      function getGradePoint(grade, scale) {
+        var map = getGradeMap(scale);
+        return Object.prototype.hasOwnProperty.call(map, grade) ? map[grade] : 0;
+      }
+
+      function getGradeTier(gp) {
+        if (gp >= 3.7) return 'first';
+        if (gp >= 3.3) return 'upper';
+        if (gp >= 3.0) return 'lower';
+        if (gp >= 2.0) return 'pass';
+        return 'danger';
+      }
+
+      function getStanding(gpa, hasCredits) {
+        if (!hasCredits) {
+          return {
+            en: 'Not Calculated',
+            si: 'දත්ත නැත',
+            short: '—',
+            tier: 'none',
+            color: 'var(--muted)'
+          };
+        }
+        if (gpa >= 3.70) {
+          return {
+            en: 'First Class',
+            si: 'පළමු පන්තිය (≥ 3.70)',
+            short: '1st',
+            tier: 'first',
+            color: 'var(--first)'
+          };
+        }
+        if (gpa >= 3.30) {
+          return {
+            en: 'Second Upper',
+            si: 'දෙවන පන්තිය - ඉහළ (≥ 3.30)',
+            short: '2nd Up',
+            tier: 'upper',
+            color: 'var(--upper)'
+          };
+        }
+        if (gpa >= 3.00) {
+          return {
+            en: 'Second Lower',
+            si: 'දෙවන පන්තිය - පහළ (≥ 3.00)',
+            short: '2nd Low',
+            tier: 'lower',
+            color: 'var(--lower)'
+          };
+        }
+        if (gpa >= 2.00) {
+          return {
+            en: 'General Pass',
+            si: 'සාමාන්‍ය සාමර්ථ්‍ය (≥ 2.00)',
+            short: 'Pass',
+            tier: 'pass',
+            color: 'var(--pass)'
+          };
+        }
+        return {
+          en: 'Needs Focus',
+          si: 'වැඩි අවධානයක් (< 2.00)',
+          short: 'Focus',
+          tier: 'danger',
+          color: 'var(--danger)'
+        };
+      }
+
+      function closestGradeForGPA(targetGpa, scale) {
+        var map = getGradeMap(scale);
+        var best = 'E/F';
+        var bestDiff = Infinity;
+        for (var i = 0; i < GRADE_ORDER.length; i += 1) {
+          var g = GRADE_ORDER[i];
+          var pt = map[g];
+          var diff = Math.abs(pt - targetGpa);
+          if (diff < bestDiff) {
+            bestDiff = diff;
+            best = g;
+          }
+        }
+        return best;
+      }
+
+      function formatCredits(val) {
+        var rounded = Math.round(val * 100) / 100;
+        if (Math.abs(rounded - Math.round(rounded)) < 0.001) return String(Math.round(rounded));
+        return rounded.toFixed(1);
+      }
+
+      function formatGPA(val) {
+        return (Math.round(val * 10000) / 10000).toFixed(2);
+      }
+
+      function csvCell(value) {
+        var str = value === null || value === undefined ? '' : String(value);
+        /* Prevent spreadsheet formula injection */
+        if (/^[=+\-@\t\r]/.test(str)) {
+          str = "'" + str;
+        }
+        return '"' + str.replace(/"/g, '""') + '"';
+      }
+
+      function createDefaultState() {
+        var sem1Id = createId('sem');
+        return {
+          version: 1,
+          scale: 4.0,
+          activeSemesterId: sem1Id,
+          semesters: [
+            { id: sem1Id, name: 'Year 1 Semester 1', modules: [] }
+          ]
+        };
+      }
+
+      function buildSampleSemesters() {
+        return [
+          {
+            id: createId('sem'),
+            name: 'Year 1 Semester 1',
+            modules: [
+              { id: createId('mod'), name: 'CS101 Programming Fundamentals', credits: 3, grade: 'A' },
+              { id: createId('mod'), name: 'MA102 Calculus & Linear Algebra', credits: 3, grade: 'A-' },
+              { id: createId('mod'), name: 'CS103 Computer Architecture', credits: 2, grade: 'B+' },
+              { id: createId('mod'), name: 'EN104 Academic English', credits: 2, grade: 'A+' },
+              { id: createId('mod'), name: 'CS105 Discrete Mathematics', credits: 3, grade: 'B+' }
+            ]
+          },
+          {
+            id: createId('sem'),
+            name: 'Year 1 Semester 2',
+            modules: [
+              { id: createId('mod'), name: 'CS201 Data Structures & Algorithms', credits: 4, grade: 'A' },
+              { id: createId('mod'), name: 'CS202 Database Management Systems', credits: 3, grade: 'A-' },
+              { id: createId('mod'), name: 'CS203 Object-Oriented Programming', credits: 3, grade: 'A+' },
+              { id: createId('mod'), name: 'ST204 Probability & Statistics', credits: 2, grade: 'B' },
+              { id: createId('mod'), name: 'MG205 Software Engineering Principles', credits: 2, grade: 'A-' }
+            ]
+          }
+        ];
+      }
+
+      function sanitizeState(raw) {
+        if (!raw || typeof raw !== 'object' || !Array.isArray(raw.semesters)) {
+          return createDefaultState();
+        }
+        var scale = raw.scale === 4.2 ? 4.2 : 4.0;
+        var cleanSemesters = [];
+        raw.semesters.forEach(function (sem) {
+          if (!sem || typeof sem !== 'object') return;
+          var sName = typeof sem.name === 'string' && sem.name.trim() ? sem.name.trim().slice(0, 50) : 'Semester';
+          var sId = typeof sem.id === 'string' && sem.id ? sem.id : createId('sem');
+          var mods = [];
+          if (Array.isArray(sem.modules)) {
+            sem.modules.forEach(function (m) {
+              if (!m || typeof m !== 'object') return;
+              var mName = typeof m.name === 'string' && m.name.trim() ? m.name.trim().slice(0, 80) : '';
+              var credits = Number(m.credits);
+              var grade = typeof m.grade === 'string' && Object.prototype.hasOwnProperty.call(GRADE_POINTS_40, m.grade) ? m.grade : 'B';
+              if (!mName || !Number.isFinite(credits) || credits < 0.5 || credits > 20) return;
+              mods.push({
+                id: typeof m.id === 'string' && m.id ? m.id : createId('mod'),
+                name: mName,
+                credits: Math.round(credits * 100) / 100,
+                grade: grade
+              });
+            });
+          }
+          cleanSemesters.push({ id: sId, name: sName, modules: mods });
+        });
+
+        if (cleanSemesters.length === 0) {
+          return createDefaultState();
+        }
+
+        var activeId = raw.activeSemesterId;
+        var validActive = activeId === ALL_SEMESTERS_ID || cleanSemesters.some(function (s) { return s.id === activeId; });
+        return {
+          version: 1,
+          scale: scale,
+          activeSemesterId: validActive ? activeId : cleanSemesters[0].id,
+          semesters: cleanSemesters
+        };
+      }
+
+      function loadState() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          return sanitizeState(JSON.parse(raw));
+        } catch (err) {
+          return createDefaultState();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          /* Ignore quota/private mode errors */
+        }
+      }
+
+      function calcStats(modules, scale) {
+        var totalCredits = 0;
+        var totalQP = 0;
+        var counts = {};
+        GRADE_ORDER.forEach(function (g) { counts[g] = 0; });
+
+        modules.forEach(function (m) {
+          var cr = Number(m.credits) || 0;
+          var gp = getGradePoint(m.grade, scale);
+          totalCredits += cr;
+          totalQP += cr * gp;
+          if (Object.prototype.hasOwnProperty.call(counts, m.grade)) {
+            counts[m.grade] += 1;
+          }
+        });
+
+        return {
+          count: modules.length,
+          credits: totalCredits,
+          qualityPoints: totalQP,
+          gpa: totalCredits > 0 ? totalQP / totalCredits : 0,
+          counts: counts
+        };
+      }
+
+      /* Application state */
+      var state = loadState();
+      var editingRef = null; /* { semesterId, moduleId } */
+      var gaugeMode = 'cgpa'; /* 'cgpa' | 'selected' */
+      var whatIfManual = false;
+      var semDialogMode = 'add'; /* 'add' | 'rename' */
+      var pendingConfirmCallback = null;
+      var undoPayload = null;
+      var toastTimer = null;
+
+      /* DOM references (every ID verified against markup) */
+      var refs = {
+        metaColorScheme: document.querySelector('meta[name="color-scheme"]'),
+        themeToggleBtn: document.getElementById('theme-toggle-btn'),
+        exportCsvBtn: document.getElementById('export-csv-btn'),
+        scale40Btn: document.getElementById('scale-40-btn'),
+        scale42Btn: document.getElementById('scale-42-btn'),
+        loadSampleBtn: document.getElementById('load-sample-btn'),
+        resetAllBtn: document.getElementById('reset-all-btn'),
+        semTablist: document.getElementById('sem-tablist'),
+        addSemBtn: document.getElementById('add-sem-btn'),
+        semContextLabel: document.getElementById('sem-context-label'),
+        renameSemBtn: document.getElementById('rename-sem-btn'),
+        deleteSemBtn: document.getElementById('delete-sem-btn'),
+        kpiSgpaLabel: document.getElementById('kpi-sgpa-label'),
+        kpiSgpaCredits: document.getElementById('kpi-sgpa-credits'),
+        kpiSgpa: document.getElementById('kpi-sgpa'),
+        kpiSgpaMeta: document.getElementById('kpi-sgpa-meta'),
+        kpiScalePill: document.getElementById('kpi-scale-pill'),
+        kpiCgpa: document.getElementById('kpi-cgpa'),
+        kpiCgpaMeta: document.getElementById('kpi-cgpa-meta'),
+        kpiModulesPill: document.getElementById('kpi-modules-pill'),
+        kpiCredits: document.getElementById('kpi-credits'),
+        kpiCreditsMeta: document.getElementById('kpi-credits-meta'),
+        kpiStandingCard: document.getElementById('kpi-standing-card'),
+        kpiStandingBadge: document.getElementById('kpi-standing-badge'),
+        kpiStanding: document.getElementById('kpi-standing'),
+        kpiStandingMeta: document.getElementById('kpi-standing-meta'),
+        moduleFormHeading: document.getElementById('module-form-heading'),
+        editBanner: document.getElementById('edit-banner'),
+        editBannerText: document.getElementById('edit-banner-text'),
+        cancelEditBtn: document.getElementById('cancel-edit-btn'),
+        moduleForm: document.getElementById('module-form'),
+        modSemester: document.getElementById('mod-semester'),
+        modName: document.getElementById('mod-name'),
+        modNameError: document.getElementById('mod-name-error'),
+        modCredits: document.getElementById('mod-credits'),
+        modCreditsError: document.getElementById('mod-credits-error'),
+        modGrade: document.getElementById('mod-grade'),
+        modSubmitBtn: document.getElementById('mod-submit-btn'),
+        formStatus: document.getElementById('form-status'),
+        whatifSyncBtn: document.getElementById('whatif-sync-btn'),
+        wiCurrentGpa: document.getElementById('wi-current-gpa'),
+        wiCompleted: document.getElementById('wi-completed'),
+        wiTarget: document.getElementById('wi-target'),
+        wiRemaining: document.getElementById('wi-remaining'),
+        whatifResult: document.getElementById('whatif-result'),
+        whatifHeadline: document.getElementById('whatif-headline'),
+        whatifDetail: document.getElementById('whatif-detail'),
+        whatifBarSvg: document.getElementById('whatif-bar-svg'),
+        whatifBarFill: document.getElementById('whatif-bar-fill'),
+        scaleRefNote: document.getElementById('scale-ref-note'),
+        scaleChips: document.getElementById('scale-chips'),
+        analyticsSub: document.getElementById('analytics-sub'),
+        gaugeCgpaBtn: document.getElementById('gauge-cgpa-btn'),
+        gaugeSgpaBtn: document.getElementById('gauge-sgpa-btn'),
+        gpaGaugeSvg: document.getElementById('gpa-gauge-svg'),
+        gaugeTicks: document.getElementById('gauge-ticks'),
+        gaugeTrack: document.getElementById('gauge-track'),
+        gaugeProgress: document.getElementById('gauge-progress'),
+        gaugeScoreText: document.getElementById('gauge-score-text'),
+        gaugeMaxText: document.getElementById('gauge-max-text'),
+        gaugeLabelText: document.getElementById('gauge-label-text'),
+        distScopeLabel: document.getElementById('dist-scope-label'),
+        distChartSvg: document.getElementById('dist-chart-svg'),
+        modulesSub: document.getElementById('modules-sub'),
+        searchInput: document.getElementById('search-input'),
+        sortSelect: document.getElementById('sort-select'),
+        emptyState: document.getElementById('empty-state'),
+        emptySampleBtn: document.getElementById('empty-sample-btn'),
+        tableWrapper: document.getElementById('table-wrapper'),
+        modulesTableCaption: document.getElementById('modules-table-caption'),
+        modulesTbody: document.getElementById('modules-tbody'),
+        tfootLabel: document.getElementById('tfoot-label'),
+        tfootCredits: document.getElementById('tfoot-credits'),
+        tfootGpa: document.getElementById('tfoot-gpa'),
+        tfootQp: document.getElementById('tfoot-qp'),
+        semDialog: document.getElementById('sem-dialog'),
+        semDialogTitle: document.getElementById('sem-dialog-title'),
+        semDialogDesc: document.getElementById('sem-dialog-desc'),
+        semDialogForm: document.getElementById('sem-dialog-form'),
+        semNameInput: document.getElementById('sem-name-input'),
+        semNameError: document.getElementById('sem-name-error'),
+        semDialogCancel: document.getElementById('sem-dialog-cancel'),
+        confirmDialog: document.getElementById('confirm-dialog'),
+        confirmDialogTitle: document.getElementById('confirm-dialog-title'),
+        confirmDialogDesc: document.getElementById('confirm-dialog-desc'),
+        toastRegion: document.getElementById('toast-region'),
+        toastText: document.getElementById('toast-text'),
+        toastUndoBtn: document.getElementById('toast-undo-btn'),
+        a11yAnnouncer: document.getElementById('a11y-announcer')
+      };
+
+      /* Calculate gauge arc length once */
+      var gaugeArcLength = 0;
+      try {
+        gaugeArcLength = refs.gaugeTrack.getTotalLength();
+      } catch (err) {
+        gaugeArcLength = 376.99;
+      }
+      refs.gaugeProgress.setAttribute('stroke-dasharray', String(gaugeArcLength));
+
+      /* Theme handling */
+      function getEffectiveTheme() {
+        var metaVal = refs.metaColorScheme ? refs.metaColorScheme.content : 'light dark';
+        if (metaVal === 'dark' || metaVal === 'light') return metaVal;
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+
+      function toggleTheme() {
+        var next = getEffectiveTheme() === 'dark' ? 'light' : 'dark';
+        if (refs.metaColorScheme) {
+          refs.metaColorScheme.content = next;
+        }
+        try {
+          localStorage.setItem(THEME_KEY, next);
+        } catch (err) {
+          /* ignore */
+        }
+        showToast(next === 'dark' ? 'Dark theme enabled' : 'Light theme enabled', false);
+      }
+
+      /* Dialog light-dismiss fallback for browsers without closedBy */
+      if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
+        document.querySelectorAll('dialog[closedby="any"]').forEach(function (dlg) {
+          var pressedOutside = false;
+          function isOutside(e) {
+            var r = dlg.getBoundingClientRect();
+            return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+          }
+          dlg.addEventListener('pointerdown', function (e) { pressedOutside = isOutside(e); });
+          dlg.addEventListener('pointerup', function (e) {
+            if (pressedOutside && isOutside(e)) dlg.close();
+          });
+        });
+      }
+
+      function openConfirm(title, desc, onConfirm) {
+        refs.confirmDialogTitle.textContent = title;
+        refs.confirmDialogDesc.textContent = desc;
+        pendingConfirmCallback = onConfirm;
+        refs.confirmDialog.returnValue = '';
+        refs.confirmDialog.showModal();
+      }
+
+      refs.confirmDialog.addEventListener('close', function () {
+        var val = refs.confirmDialog.returnValue;
+        refs.confirmDialog.returnValue = '';
+        var cb = pendingConfirmCallback;
+        pendingConfirmCallback = null;
+        if (val === 'confirm' && typeof cb === 'function') {
+          cb();
+        }
+      });
+
+      /* Toast helper */
+      function showToast(message, withUndo) {
+        clearTimeout(toastTimer);
+        refs.toastText.textContent = message;
+        refs.toastUndoBtn.hidden = !withUndo;
+        refs.toastRegion.hidden = false;
+        toastTimer = setTimeout(function () {
+          refs.toastRegion.hidden = true;
+          undoPayload = null;
+        }, withUndo ? 6000 : 2800);
+      }
+
+      function getAllModulesWithSemester() {
+        var list = [];
+        state.semesters.forEach(function (sem) {
+          sem.modules.forEach(function (mod, idx) {
+            list.push({
+              semesterId: sem.id,
+              semesterName: sem.name,
+              module: mod,
+              orderIndex: list.length,
+              semOrderIndex: idx
+            });
+          });
+        });
+        return list;
+      }
+
+      function getActiveSemester() {
+        if (state.activeSemesterId === ALL_SEMESTERS_ID) return null;
+        return state.semesters.find(function (s) { return s.id === state.activeSemesterId; }) || state.semesters[0] || null;
+      }
+
+      function getScopedModules() {
+        var activeSem = getActiveSemester();
+        if (!activeSem) {
+          return getAllModulesWithSemester();
+        }
+        return activeSem.modules.map(function (mod, idx) {
+          return {
+            semesterId: activeSem.id,
+            semesterName: activeSem.name,
+            module: mod,
+            orderIndex: idx
+          };
+        });
+      }
+
+      function renderGradeDropdownAndRef() {
+        var currentVal = refs.modGrade.value || 'A';
+        var map = getGradeMap(state.scale);
+        clearNode(refs.modGrade);
+        clearNode(refs.scaleChips);
+
+        GRADE_ORDER.forEach(function (g) {
+          var pt = map[g].toFixed(1);
+          var opt = el('option', { value: g, textContent: g + '  (' + pt + ')' });
+          refs.modGrade.appendChild(opt);
+
+          var chip = el('div', { className: 'scale-chip' }, [
+            el('span', { className: 'scale-chip-grade', textContent: g }),
+            el('span', { className: 'scale-chip-pt', textContent: pt })
+          ]);
+          refs.scaleChips.appendChild(chip);
+        });
+
+        refs.modGrade.value = GRADE_ORDER.indexOf(currentVal) !== -1 ? currentVal : 'A';
+        refs.scaleRefNote.textContent = state.scale === 4.2
+          ? 'Showing 4.2 Scale (A+ = 4.2, A = 4.0).'
+          : 'Showing standard Sri Lankan 4.0 Scale (A+ & A = 4.0).';
+
+        refs.scale40Btn.setAttribute('aria-pressed', state.scale === 4.0 ? 'true' : 'false');
+        refs.scale42Btn.setAttribute('aria-pressed', state.scale === 4.2 ? 'true' : 'false');
+        refs.wiCurrentGpa.max = String(state.scale);
+        refs.wiTarget.max = String(state.scale);
+      }
+
+      function renderSemesterSelect() {
+        var prev = refs.modSemester.value;
+        clearNode(refs.modSemester);
+        state.semesters.forEach(function (sem) {
+          refs.modSemester.appendChild(el('option', { value: sem.id, textContent: sem.name }));
+        });
+        var activeSem = getActiveSemester();
+        if (editingRef && state.semesters.some(function (s) { return s.id === editingRef.semesterId; })) {
+          refs.modSemester.value = editingRef.semesterId;
+        } else if (activeSem) {
+          refs.modSemester.value = activeSem.id;
+        } else if (prev && state.semesters.some(function (s) { return s.id === prev; })) {
+          refs.modSemester.value = prev;
+        } else if (state.semesters[0]) {
+          refs.modSemester.value = state.semesters[0].id;
+        }
+      }
+
+      function renderSemesterTabs() {
+        clearNode(refs.semTablist);
+        var totalMods = getAllModulesWithSemester().length;
+
+        /* "All Semesters" tab */
+        var allBtn = el('button', {
+          type: 'button',
+          role: 'tab',
+          id: 'tab-all',
+          className: 'sem-tab',
+          'aria-selected': state.activeSemesterId === ALL_SEMESTERS_ID ? 'true' : 'false',
+          tabindex: state.activeSemesterId === ALL_SEMESTERS_ID ? '0' : '-1'
+        }, [
+          document.createTextNode('All / සියල්ල'),
+          el('span', { className: 'sem-tab-count', textContent: String(totalMods) })
+        ]);
+        allBtn.addEventListener('click', function () {
+          selectSemesterTab(ALL_SEMESTERS_ID);
+        });
+        refs.semTablist.appendChild(allBtn);
+
+        state.semesters.forEach(function (sem, idx) {
+          var isSel = state.activeSemesterId === sem.id;
+          var btn = el('button', {
+            type: 'button',
+            role: 'tab',
+            id: 'tab-sem-' + idx,
+            className: 'sem-tab',
+            'aria-selected': isSel ? 'true' : 'false',
+            tabindex: isSel ? '0' : '-1'
+          }, [
+            document.createTextNode(sem.name),
+            el('span', { className: 'sem-tab-count', textContent: String(sem.modules.length) })
+          ]);
+          btn.addEventListener('click', function () {
+            selectSemesterTab(sem.id);
+          });
+          refs.semTablist.appendChild(btn);
+        });
+
+        var activeSem = getActiveSemester();
+        if (activeSem) {
+          refs.semContextLabel.textContent = 'Viewing: ' + activeSem.name + ' (' + activeSem.modules.length + ' modules)';
+          refs.renameSemBtn.disabled = false;
+          refs.deleteSemBtn.disabled = state.semesters.length <= 1;
+        } else {
+          refs.semContextLabel.textContent = 'Viewing All ' + state.semesters.length + ' Semesters (' + totalMods + ' modules)';
+          refs.renameSemBtn.disabled = true;
+          refs.deleteSemBtn.disabled = true;
+        }
+
+        var selectedBtn = refs.semTablist.querySelector('[aria-selected="true"]');
+        if (selectedBtn && typeof selectedBtn.scrollIntoView === 'function') {
+          try {
+            selectedBtn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          } catch (err) {
+            /* ignore */
+          }
+        }
+      }
+
+      /* Keyboard Left/Right navigation for tabs */
+      refs.semTablist.addEventListener('keydown', function (e) {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
+        var tabs = Array.prototype.slice.call(refs.semTablist.querySelectorAll('[role="tab"]'));
+        var idx = tabs.indexOf(document.activeElement);
+        if (idx === -1) return;
+        e.preventDefault();
+        var nextIdx = idx;
+        if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+        else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = tabs.length - 1;
+        tabs[nextIdx].focus();
+        tabs[nextIdx].click();
+      });
+
+      function selectSemesterTab(id) {
+        state.activeSemesterId = id;
+        saveState();
+        renderAll();
+      }
+
+      function renderGauge(gpa, maxScale, standing, modeLabel) {
+        var clamped = Math.max(0, Math.min(maxScale, gpa));
+        var ratio = maxScale > 0 ? clamped / maxScale : 0;
+        var offset = gaugeArcLength * (1 - ratio);
+
+        refs.gaugeProgress.setAttribute('stroke-dashoffset', offset.toFixed(2));
+        refs.gaugeProgress.setAttribute('stroke', standing.tier === 'none' ? 'var(--border)' : standing.color);
+        refs.gaugeScoreText.textContent = formatGPA(gpa);
+        refs.gaugeMaxText.textContent = modeLabel + ' / ' + maxScale.toFixed(2);
+        refs.gaugeLabelText.textContent = standing.en;
+        refs.gaugeLabelText.setAttribute('fill', standing.tier === 'none' ? 'var(--muted)' : standing.color);
+        refs.gpaGaugeSvg.setAttribute(
+          'aria-label',
+          modeLabel + ' gauge showing ' + formatGPA(gpa) + ' out of ' + maxScale.toFixed(2) + ', standing: ' + standing.en
+        );
+
+        /* Draw tick marks at key thresholds along the arc */
+        clearNode(refs.gaugeTicks);
+        var cx = 120;
+        var cy = 128;
+        var rOuter = 105;
+        var rInner = 98;
+        /* Semicircle from 180° (left) clockwise through 270° (top) to 360° (right) */
+        var ticks = [0, 2.0, 3.0, 3.3, 3.7, maxScale];
+        ticks.forEach(function (val) {
+          var tRatio = val / maxScale;
+          var angle = Math.PI + tRatio * Math.PI;
+          var x1 = cx + Math.cos(angle) * rInner;
+          var y1 = cy + Math.sin(angle) * rInner;
+          var x2 = cx + Math.cos(angle) * rOuter;
+          var y2 = cy + Math.sin(angle) * rOuter;
+          refs.gaugeTicks.appendChild(svgEl('line', {
+            x1: x1.toFixed(1),
+            y1: y1.toFixed(1),
+            x2: x2.toFixed(1),
+            y2: y2.toFixed(1),
+            stroke: 'var(--muted)',
+            'stroke-width': val === 0 || val === maxScale ? '2' : '1.4',
+            opacity: '0.65'
+          }));
+          if (val === 0) {
+            refs.gaugeTicks.appendChild(svgEl('text', {
+              x: '30', y: '154', 'text-anchor': 'middle',
+              fill: 'var(--muted)', 'font-size': '10.5', 'font-weight': '700'
+            }, '0.0'));
+          } else if (val === maxScale) {
+            refs.gaugeTicks.appendChild(svgEl('text', {
+              x: '210', y: '154', 'text-anchor': 'middle',
+              fill: 'var(--muted)', 'font-size': '10.5', 'font-weight': '700'
+            }, maxScale.toFixed(1)));
+          } else if (val === 2.0 || val === 3.7) {
+            var lx = cx + Math.cos(angle) * 116;
+            var ly = cy + Math.sin(angle) * 116;
+            refs.gaugeTicks.appendChild(svgEl('text', {
+              x: lx.toFixed(1),
+              y: (ly + 4).toFixed(1),
+              'text-anchor': 'middle',
+              fill: 'var(--muted)',
+              'font-size': '10',
+              'font-weight': '700'
+            }, val.toFixed(1)));
+          }
+        });
+      }
+
+      function renderDistributionChart(counts, totalCount) {
+        var svg = refs.distChartSvg;
+        clearNode(svg);
+
+        var width = 420;
+        var height = 175;
+        var padLeft = 10;
+        var padRight = 10;
+        var padTop = 24;
+        var padBottom = 30;
+        var plotW = width - padLeft - padRight;
+        var plotH = height - padTop - padBottom;
+        var slotW = plotW / GRADE_ORDER.length;
+        var barW = Math.max(14, slotW - 10);
+
+        var maxCount = 1;
+        GRADE_ORDER.forEach(function (g) {
+          if (counts[g] > maxCount) maxCount = counts[g];
+        });
+
+        /* Baseline */
+        svg.appendChild(svgEl('line', {
+          x1: padLeft,
+          y1: padTop + plotH,
+          x2: width - padRight,
+          y2: padTop + plotH,
+          stroke: 'var(--border)',
+          'stroke-width': '1.5'
+        }));
+
+        GRADE_ORDER.forEach(function (g, idx) {
+          var c = counts[g] || 0;
+          var x = padLeft + idx * slotW + (slotW - barW) / 2;
+          var barH = c > 0 ? Math.max(6, (c / maxCount) * plotH) : 3;
+          var y = padTop + plotH - barH;
+          var gp = getGradePoint(g, state.scale);
+          var tier = getGradeTier(gp);
+          var fill = c === 0
+            ? 'var(--surface-3)'
+            : tier === 'first' ? 'var(--first)'
+              : tier === 'upper' ? 'var(--upper)'
+                : tier === 'lower' ? 'var(--lower)'
+                  : tier === 'pass' ? 'var(--pass)' : 'var(--danger)';
+
+          svg.appendChild(svgEl('rect', {
+            x: x.toFixed(1),
+            y: y.toFixed(1),
+            width: barW.toFixed(1),
+            height: barH.toFixed(1),
+            rx: '4',
+            fill: fill
+          }));
+
+          if (c > 0) {
+            svg.appendChild(svgEl('text', {
+              x: (x + barW / 2).toFixed(1),
+              y: (y - 6).toFixed(1),
+              'text-anchor': 'middle',
+              fill: 'var(--text)',
+              'font-size': '11',
+              'font-weight': '800'
+            }, String(c)));
+          }
+
+          svg.appendChild(svgEl('text', {
+            x: (x + barW / 2).toFixed(1),
+            y: String(height - 10),
+            'text-anchor': 'middle',
+            fill: c > 0 ? 'var(--text)' : 'var(--muted)',
+            'font-size': '10.5',
+            'font-weight': c > 0 ? '800' : '600'
+          }, g));
+        });
+
+        refs.distScopeLabel.textContent = totalCount + (totalCount === 1 ? ' module' : ' modules');
+        svg.setAttribute('aria-label', 'Grade distribution across ' + totalCount + ' modules');
+      }
+
+      function renderWhatIf(cumStats) {
+        if (!whatIfManual) {
+          refs.wiCurrentGpa.value = cumStats.credits > 0 ? formatGPA(cumStats.gpa) : '0.00';
+          refs.wiCompleted.value = formatCredits(cumStats.credits);
+        }
+
+        var currentGpa = Number(refs.wiCurrentGpa.value);
+        var completed = Number(refs.wiCompleted.value);
+        var target = Number(refs.wiTarget.value);
+        var remaining = Number(refs.wiRemaining.value);
+        var maxScale = state.scale;
+
+        refs.whatifResult.className = 'whatif-result';
+
+        if (!Number.isFinite(currentGpa) || !Number.isFinite(completed) || !Number.isFinite(target) || !Number.isFinite(remaining) || remaining <= 0 || completed < 0) {
+          refs.whatifHeadline.textContent = 'Enter valid values';
+          refs.whatifDetail.textContent = 'Remaining credits must be greater than 0.';
+          refs.whatifBarFill.setAttribute('width', '0');
+          return;
+        }
+
+        var progressPct = target > 0 ? Math.max(0, Math.min(100, (currentGpa / target) * 100)) : 100;
+        refs.whatifBarFill.setAttribute('width', progressPct.toFixed(1));
+
+        var needed = (target * (completed + remaining) - currentGpa * completed) / remaining;
+        var maxAchievable = (currentGpa * completed + maxScale * remaining) / (completed + remaining);
+
+        if (target > maxScale) {
+          refs.whatifResult.classList.add('whatif-result--warn');
+          refs.whatifHeadline.textContent = 'Exceeds ' + maxScale.toFixed(2) + ' Scale';
+          refs.whatifDetail.textContent = 'Target CGPA cannot be higher than the selected ' + maxScale.toFixed(2) + ' maximum scale.';
+          refs.whatifBarFill.setAttribute('fill', 'var(--danger)');
+          return;
+        }
+
+        if (needed > maxScale) {
+          refs.whatifResult.classList.add('whatif-result--warn');
+          refs.whatifHeadline.textContent = 'Need ' + needed.toFixed(2) + ' GPA (Above max ' + maxScale.toFixed(2) + ')';
+          refs.whatifDetail.textContent = 'Even with straight A+ (' + maxScale.toFixed(2) + '), max reachable CGPA is ' + maxAchievable.toFixed(2) + '.';
+          refs.whatifBarFill.setAttribute('fill', 'var(--danger)');
+        } else if (needed <= 0) {
+          refs.whatifResult.classList.add('whatif-result--ok');
+          refs.whatifHeadline.textContent = 'Target Secured! 🎉';
+          refs.whatifDetail.textContent = 'You have already secured ' + target.toFixed(2) + ' even if remaining credits are minimum grade.';
+          refs.whatifBarFill.setAttribute('fill', 'var(--first)');
+        } else {
+          var eqGrade = closestGradeForGPA(needed, maxScale);
+          refs.whatifResult.classList.add(needed >= 3.7 ? 'whatif-result--info' : 'whatif-result--ok');
+          refs.whatifHeadline.textContent = 'Need ' + needed.toFixed(2) + ' avg GPA (~ ' + eqGrade + ')';
+          refs.whatifDetail.textContent = 'ඉතිරි ක්‍රෙඩිට් ' + formatCredits(remaining) + ' සඳහා සාමාන්‍යයෙන් ' + needed.toFixed(2) + ' GPA (' + eqGrade + ' මට්ටම) අවශ්‍ය වේ.';
+          refs.whatifBarFill.setAttribute('fill', needed >= 3.7 ? 'var(--upper)' : 'var(--first)');
+        }
+      }
+
+      function renderTable(scopedItems, scopedStats) {
+        var q = refs.searchInput.value.trim().toLowerCase();
+        var sortMode = refs.sortSelect.value;
+
+        var filtered = scopedItems.filter(function (item) {
+          if (!q) return true;
+          return item.module.name.toLowerCase().indexOf(q) !== -1 ||
+            item.semesterName.toLowerCase().indexOf(q) !== -1 ||
+            item.module.grade.toLowerCase().indexOf(q) !== -1;
+        });
+
+        filtered.sort(function (a, b) {
+          var gpA = getGradePoint(a.module.grade, state.scale);
+          var gpB = getGradePoint(b.module.grade, state.scale);
+          if (sortMode === 'gp-desc') return gpB - gpA || b.module.credits - a.module.credits;
+          if (sortMode === 'gp-asc') return gpA - gpB || a.module.credits - b.module.credits;
+          if (sortMode === 'credits-desc') return b.module.credits - a.module.credits || gpB - gpA;
+          if (sortMode === 'name-asc') return a.module.name.localeCompare(b.module.name);
+          return a.orderIndex - b.orderIndex;
+        });
+
+        var hasAnyInScope = scopedItems.length > 0;
+        refs.emptyState.hidden = hasAnyInScope;
+        refs.tableWrapper.hidden = !hasAnyInScope;
+
+        var activeSem = getActiveSemester();
+        refs.modulesTableCaption.textContent = activeSem
+          ? activeSem.name + ' — ' + filtered.length + ' modules'
+          : 'All Semesters — ' + filtered.length + ' modules';
+        refs.modulesSub.textContent = q
+          ? 'Showing ' + filtered.length + ' of ' + scopedItems.length + ' modules'
+          : 'Showing ' + scopedItems.length + (scopedItems.length === 1 ? ' module' : ' modules');
+
+        clearNode(refs.modulesTbody);
+
+        if (hasAnyInScope && filtered.length === 0) {
+          var emptyRow = el('tr', null, [
+            el('td', { colspan: '6', style: 'text-align:center; padding:1.25rem; color:var(--muted);', textContent: 'No matching modules found for "' + refs.searchInput.value.trim() + '".' })
+          ]);
+          refs.modulesTbody.appendChild(emptyRow);
+        } else {
+          filtered.forEach(function (item) {
+            var m = item.module;
+            var gp = getGradePoint(m.grade, state.scale);
+            var qp = m.credits * gp;
+            var tier = getGradeTier(gp);
+
+            var titleChildren = [el('span', { className: 'subject-cell-title', textContent: m.name })];
+            if (!activeSem) {
+              titleChildren.push(el('span', { className: 'subject-cell-sem', textContent: item.semesterName }));
+            }
+
+            var editBtn = el('button', {
+              type: 'button',
+              className: 'btn btn-sm btn-ghost',
+              'aria-label': 'Edit ' + m.name,
+              textContent: '✎ Edit'
+            });
+            editBtn.addEventListener('click', function () {
+              startEditModule(item.semesterId, m.id);
+            });
+
+            var delBtn = el('button', {
+              type: 'button',
+              className: 'btn btn-sm btn-danger',
+              'aria-label': 'Delete ' + m.name,
+              textContent: '🗑'
+            });
+            delBtn.addEventListener('click', function () {
+              deleteModule(item.semesterId, m.id);
+            });
+
+            var tr = el('tr', null, [
+              el('th', { scope: 'row' }, titleChildren),
+              el('td', { className: 'num-col', textContent: formatCredits(m.credits) }),
+              el('td', { style: 'text-align:center;' }, [
+                el('span', { className: 'grade-badge grade-badge--' + tier, textContent: m.grade })
+              ]),
+              el('td', { className: 'num-col', textContent: gp.toFixed(2) }),
+              el('td', { className: 'num-col', textContent: qp.toFixed(2) }),
+              el('td', null, [
+                el('div', { className: 'row-actions' }, [editBtn, delBtn])
+              ])
+            ]);
+            refs.modulesTbody.appendChild(tr);
+          });
+        }
+
+        refs.tfootLabel.textContent = activeSem ? activeSem.name + ' Total' : 'All Semesters Total';
+        refs.tfootCredits.textContent = formatCredits(scopedStats.credits);
+        refs.tfootGpa.textContent = 'GPA ' + formatGPA(scopedStats.gpa);
+        refs.tfootQp.textContent = scopedStats.qualityPoints.toFixed(2);
+      }
+
+      function renderAll() {
+        renderGradeDropdownAndRef();
+        renderSemesterSelect();
+        renderSemesterTabs();
+
+        var allItems = getAllModulesWithSemester();
+        var cumStats = calcStats(allItems.map(function (x) { return x.module; }), state.scale);
+
+        var scopedItems = getScopedModules();
+        var scopedStats = calcStats(scopedItems.map(function (x) { return x.module; }), state.scale);
+
+        var activeSem = getActiveSemester();
+        var cumStanding = getStanding(cumStats.gpa, cumStats.credits > 0);
+        var scopedStanding = getStanding(scopedStats.gpa, scopedStats.credits > 0);
+
+        /* KPI 1: Current / Selected Semester GPA */
+        refs.kpiSgpaLabel.textContent = activeSem
+          ? 'සෙමෙස්ටර් GPA / SGPA'
+          : 'සමස්ත GPA / Selected Avg';
+        refs.kpiSgpa.textContent = formatGPA(scopedStats.gpa);
+        refs.kpiSgpaCredits.textContent = formatCredits(scopedStats.credits) + ' cr';
+        refs.kpiSgpaMeta.textContent = activeSem
+          ? activeSem.name + ' • ' + scopedStats.count + ' modules'
+          : 'All ' + state.semesters.length + ' semesters combined';
+
+        /* KPI 2: Cumulative GPA */
+        refs.kpiScalePill.textContent = '/ ' + state.scale.toFixed(2);
+        refs.kpiCgpa.textContent = formatGPA(cumStats.gpa);
+        refs.kpiCgpaMeta.textContent = cumStats.credits > 0
+          ? 'Across ' + state.semesters.length + (state.semesters.length === 1 ? ' semester' : ' semesters')
+          : 'Across all semesters';
+
+        /* KPI 3: Total Credits */
+        refs.kpiCredits.textContent = formatCredits(cumStats.credits);
+        refs.kpiModulesPill.textContent = cumStats.count + (cumStats.count === 1 ? ' module' : ' modules');
+        refs.kpiCreditsMeta.textContent = cumStats.qualityPoints.toFixed(2) + ' quality points';
+
+        /* KPI 4: Class Standing */
+        refs.kpiStandingCard.className = 'kpi-card kpi-card--standing' +
+          (cumStanding.tier !== 'none' ? ' kpi-card--' + cumStanding.tier : '');
+        refs.kpiStandingBadge.className = 'kpi-pill' +
+          (cumStanding.tier !== 'none' ? ' kpi-pill--' + cumStanding.tier : '');
+        refs.kpiStandingBadge.textContent = cumStanding.short;
+        refs.kpiStanding.textContent = cumStanding.en;
+        refs.kpiStandingMeta.textContent = cumStanding.si;
+
+        /* Analytics gauge & chart */
+        refs.gaugeCgpaBtn.setAttribute('aria-pressed', gaugeMode === 'cgpa' ? 'true' : 'false');
+        refs.gaugeSgpaBtn.setAttribute('aria-pressed', gaugeMode === 'selected' ? 'true' : 'false');
+        if (gaugeMode === 'selected') {
+          renderGauge(scopedStats.gpa, state.scale, scopedStanding, activeSem ? 'SGPA' : 'CGPA');
+          refs.analyticsSub.textContent = activeSem ? 'Showing ' + activeSem.name : 'Showing all semesters';
+        } else {
+          renderGauge(cumStats.gpa, state.scale, cumStanding, 'CGPA');
+          refs.analyticsSub.textContent = 'Cumulative GPA & active grade distribution';
+        }
+
+        renderDistributionChart(scopedStats.counts, scopedStats.count);
+        renderWhatIf(cumStats);
+        renderTable(scopedItems, scopedStats);
+      }
+
+      /* Form validation helpers */
+      function syncFieldErrorLink(input, shown) {
+        var errorId = input.dataset ? input.dataset.error : '';
+        if (!errorId) return;
+        var ids = (input.getAttribute('aria-describedby') || '').split(/\s+/).filter(function (id) {
+          return id && id !== errorId;
+        });
+        if (shown) ids.push(errorId);
+        if (ids.length) input.setAttribute('aria-describedby', ids.join(' '));
+        else input.removeAttribute('aria-describedby');
+      }
+
+      function clearFormValidation() {
+        [refs.modName, refs.modCredits].forEach(function (inp) {
+          inp.setAttribute('aria-invalid', 'false');
+          inp.classList.remove('user-invalid-fallback');
+          syncFieldErrorLink(inp, false);
+        });
+        refs.modNameError.classList.remove('visible');
+        refs.modCreditsError.classList.remove('visible');
+      }
+
+      function validateModuleForm() {
+        var valid = true;
+        var nameVal = refs.modName.value.trim();
+        var crVal = Number(refs.modCredits.value);
+
+        if (!nameVal) {
+          refs.modName.setAttribute('aria-invalid', 'true');
+          refs.modNameError.classList.add('visible');
+          syncFieldErrorLink(refs.modName, true);
+          valid = false;
+        } else {
+          refs.modName.setAttribute('aria-invalid', 'false');
+          refs.modNameError.classList.remove('visible');
+          syncFieldErrorLink(refs.modName, false);
+        }
+
+        if (!Number.isFinite(crVal) || crVal < 0.5 || crVal > 20) {
+          refs.modCredits.setAttribute('aria-invalid', 'true');
+          refs.modCreditsError.classList.add('visible');
+          syncFieldErrorLink(refs.modCredits, true);
+          valid = false;
+        } else {
+          refs.modCredits.setAttribute('aria-invalid', 'false');
+          refs.modCreditsError.classList.remove('visible');
+          syncFieldErrorLink(refs.modCredits, false);
+        }
+
+        return valid;
+      }
+
+      function resetEditMode() {
+        editingRef = null;
+        refs.editBanner.hidden = true;
+        refs.moduleFormHeading.textContent = 'විෂයයක් එක් කරන්න / Add Module';
+        refs.modSubmitBtn.textContent = '+ Add Module / විෂය එක් කරන්න';
+        refs.moduleForm.reset();
+        clearFormValidation();
+        renderSemesterSelect();
+        renderGradeDropdownAndRef();
+      }
+
+      function startEditModule(semesterId, moduleId) {
+        var sem = state.semesters.find(function (s) { return s.id === semesterId; });
+        if (!sem) return;
+        var mod = sem.modules.find(function (m) { return m.id === moduleId; });
+        if (!mod) return;
+
+        editingRef = { semesterId: semesterId, moduleId: moduleId };
+        renderSemesterSelect();
+        refs.modSemester.value = semesterId;
+        refs.modName.value = mod.name;
+        refs.modCredits.value = String(mod.credits);
+        refs.modGrade.value = mod.grade;
+        refs.editBanner.hidden = false;
+        refs.editBannerText.textContent = 'Editing: ' + mod.name;
+        refs.moduleFormHeading.textContent = 'විෂය වෙනස් කරන්න / Edit Module';
+        refs.modSubmitBtn.textContent = '✓ Save Changes / වෙනස්කම් සුරකින්න';
+        clearFormValidation();
+        refs.modName.focus();
+      }
+
+      function deleteModule(semesterId, moduleId) {
+        var sem = state.semesters.find(function (s) { return s.id === semesterId; });
+        if (!sem) return;
+        var idx = sem.modules.findIndex(function (m) { return m.id === moduleId; });
+        if (idx === -1) return;
+        var removed = sem.modules.splice(idx, 1)[0];
+        if (editingRef && editingRef.moduleId === moduleId) {
+          resetEditMode();
+        }
+        undoPayload = { semesterId: semesterId, module: removed, index: idx };
+        saveState();
+        renderAll();
+        showToast('Removed "' + removed.name + '"', true);
+      }
+
+      /* Events */
+      refs.themeToggleBtn.addEventListener('click', toggleTheme);
+
+      refs.scale40Btn.addEventListener('click', function () {
+        if (state.scale === 4.0) return;
+        state.scale = 4.0;
+        saveState();
+        renderAll();
+        showToast('Switched to 4.0 Scale (A+ = 4.0)', false);
+      });
+
+      refs.scale42Btn.addEventListener('click', function () {
+        if (state.scale === 4.2) return;
+        state.scale = 4.2;
+        saveState();
+        renderAll();
+        showToast('Switched to 4.2 Scale (A+ = 4.2)', false);
+      });
+
+      refs.gaugeCgpaBtn.addEventListener('click', function () {
+        gaugeMode = 'cgpa';
+        renderAll();
+      });
+
+      refs.gaugeSgpaBtn.addEventListener('click', function () {
+        gaugeMode = 'selected';
+        renderAll();
+      });
+
+      refs.cancelEditBtn.addEventListener('click', function () {
+        resetEditMode();
+        refs.formStatus.textContent = 'Edit cancelled.';
+      });
+
+      refs.modName.addEventListener('input', function () {
+        if (refs.modName.value.trim()) {
+          refs.modName.setAttribute('aria-invalid', 'false');
+          refs.modNameError.classList.remove('visible');
+        }
+      });
+
+      refs.modCredits.addEventListener('input', function () {
+        var v = Number(refs.modCredits.value);
+        if (Number.isFinite(v) && v >= 0.5 && v <= 20) {
+          refs.modCredits.setAttribute('aria-invalid', 'false');
+          refs.modCreditsError.classList.remove('visible');
+        }
+      });
+
+      refs.moduleForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!validateModuleForm()) {
+          var firstErr = refs.modName.getAttribute('aria-invalid') === 'true' ? refs.modName : refs.modCredits;
+          firstErr.focus();
+          refs.a11yAnnouncer.textContent = 'Please fix the highlighted form errors.';
+          return;
+        }
+
+        var targetSemId = refs.modSemester.value;
+        var targetSem = state.semesters.find(function (s) { return s.id === targetSemId; });
+        if (!targetSem) return;
+
+        var nameVal = refs.modName.value.trim().slice(0, 80);
+        var creditsVal = Math.round(Number(refs.modCredits.value) * 100) / 100;
+        var gradeVal = refs.modGrade.value;
+
+        if (editingRef) {
+          var oldSem = state.semesters.find(function (s) { return s.id === editingRef.semesterId; });
+          var modIdx = oldSem ? oldSem.modules.findIndex(function (m) { return m.id === editingRef.moduleId; }) : -1;
+          if (oldSem && modIdx !== -1) {
+            var updatedMod = {
+              id: editingRef.moduleId,
+              name: nameVal,
+              credits: creditsVal,
+              grade: gradeVal
+            };
+            if (oldSem.id === targetSem.id) {
+              oldSem.modules[modIdx] = updatedMod;
+            } else {
+              oldSem.modules.splice(modIdx, 1);
+              targetSem.modules.push(updatedMod);
+            }
+          }
+          resetEditMode();
+          refs.formStatus.textContent = 'Updated "' + nameVal + '" successfully.';
+          showToast('Updated "' + nameVal + '"', false);
+        } else {
+          targetSem.modules.push({
+            id: createId('mod'),
+            name: nameVal,
+            credits: creditsVal,
+            grade: gradeVal
+          });
+          refs.modName.value = '';
+          refs.modCredits.value = '';
+          clearFormValidation();
+          refs.formStatus.textContent = 'Added "' + nameVal + '" to ' + targetSem.name + '.';
+          showToast('Added "' + nameVal + '"', false);
+          refs.modName.focus();
+        }
+
+        saveState();
+        renderAll();
+      });
+
+      /* Semester Add / Rename dialog */
+      refs.addSemBtn.addEventListener('click', function () {
+        semDialogMode = 'add';
+        refs.semDialogTitle.textContent = 'Add Semester / අලුත් සෙමෙස්ටරයක්';
+        refs.semDialogDesc.textContent = 'Enter a label for the new semester (e.g. Year 2 Semester 1).';
+        refs.semNameInput.value = 'Year ' + Math.ceil((state.semesters.length + 1) / 2) + ' Semester ' + (((state.semesters.length) % 2) + 1);
+        refs.semNameError.classList.remove('visible');
+        refs.semDialog.showModal();
+        refs.semNameInput.select();
+      });
+
+      refs.renameSemBtn.addEventListener('click', function () {
+        var activeSem = getActiveSemester();
+        if (!activeSem) return;
+        semDialogMode = 'rename';
+        refs.semDialogTitle.textContent = 'Rename Semester / නම වෙනස් කරන්න';
+        refs.semDialogDesc.textContent = 'Update the display name for "' + activeSem.name + '".';
+        refs.semNameInput.value = activeSem.name;
+        refs.semNameError.classList.remove('visible');
+        refs.semDialog.showModal();
+        refs.semNameInput.select();
+      });
+
+      refs.semDialogCancel.addEventListener('click', function () {
+        refs.semDialog.close();
+      });
+
+      refs.semDialogForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var name = refs.semNameInput.value.trim().slice(0, 50);
+        if (!name) {
+          refs.semNameError.classList.add('visible');
+          refs.semNameInput.focus();
+          return;
+        }
+        refs.semNameError.classList.remove('visible');
+
+        if (semDialogMode === 'add') {
+          var newSem = { id: createId('sem'), name: name, modules: [] };
+          state.semesters.push(newSem);
+          state.activeSemesterId = newSem.id;
+          showToast('Added "' + name + '"', false);
+        } else {
+          var activeSem = getActiveSemester();
+          if (activeSem) {
+            activeSem.name = name;
+            showToast('Renamed to "' + name + '"', false);
+          }
+        }
+        refs.semDialog.close();
+        saveState();
+        renderAll();
+      });
+
+      refs.deleteSemBtn.addEventListener('click', function () {
+        var activeSem = getActiveSemester();
+        if (!activeSem || state.semesters.length <= 1) return;
+        openConfirm(
+          'Delete "' + activeSem.name + '"?',
+          'This will permanently remove this semester and its ' + activeSem.modules.length + ' module(s).',
+          function () {
+            state.semesters = state.semesters.filter(function (s) { return s.id !== activeSem.id; });
+            if (editingRef && editingRef.semesterId === activeSem.id) {
+              resetEditMode();
+            }
+            state.activeSemesterId = state.semesters[0].id;
+            saveState();
+            renderAll();
+            showToast('Deleted "' + activeSem.name + '"', false);
+          }
+        );
+      });
+
+      /* Search & Sort */
+      refs.searchInput.addEventListener('input', renderAll);
+      refs.sortSelect.addEventListener('change', renderAll);
+
+      /* What-If inputs & presets */
+      [refs.wiCurrentGpa, refs.wiCompleted].forEach(function (inp) {
+        inp.addEventListener('input', function () {
+          whatIfManual = true;
+          var cumStats = calcStats(getAllModulesWithSemester().map(function (x) { return x.module; }), state.scale);
+          renderWhatIf(cumStats);
+        });
+      });
+
+      [refs.wiTarget, refs.wiRemaining].forEach(function (inp) {
+        inp.addEventListener('input', function () {
+          var cumStats = calcStats(getAllModulesWithSemester().map(function (x) { return x.module; }), state.scale);
+          renderWhatIf(cumStats);
+        });
+      });
+
+      refs.whatifSyncBtn.addEventListener('click', function () {
+        whatIfManual = false;
+        var cumStats = calcStats(getAllModulesWithSemester().map(function (x) { return x.module; }), state.scale);
+        renderWhatIf(cumStats);
+        showToast('Synced What-If with live CGPA', false);
+      });
+
+      document.querySelectorAll('.preset-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          refs.wiTarget.value = btn.getAttribute('data-target');
+          var cumStats = calcStats(getAllModulesWithSemester().map(function (x) { return x.module; }), state.scale);
+          renderWhatIf(cumStats);
+        });
+      });
+
+      /* Load sample data */
+      function handleLoadSample() {
+        var existingCount = getAllModulesWithSemester().length;
+        function applySample() {
+          var samples = buildSampleSemesters();
+          state.semesters = samples;
+          state.activeSemesterId = ALL_SEMESTERS_ID;
+          whatIfManual = false;
+          resetEditMode();
+          saveState();
+          renderAll();
+          showToast('Loaded 2 sample semesters (10 modules)', false);
+        }
+        if (existingCount === 0) {
+          applySample();
+        } else {
+          openConfirm(
+            'Replace with Sample Semesters?',
+            'You currently have ' + existingCount + ' module(s). Loading sample data will replace them.',
+            applySample
+          );
+        }
+      }
+
+      refs.loadSampleBtn.addEventListener('click', handleLoadSample);
+      refs.emptySampleBtn.addEventListener('click', handleLoadSample);
+
+      /* Reset all */
+      refs.resetAllBtn.addEventListener('click', function () {
+        openConfirm(
+          'Reset All Data? / සියල්ල මකන්නද?',
+          'This will clear all semesters and modules saved in your browser.',
+          function () {
+            state = createDefaultState();
+            whatIfManual = false;
+            resetEditMode();
+            saveState();
+            renderAll();
+            showToast('Workspace reset', false);
+          }
+        );
+      });
+
+      /* Undo delete toast */
+      refs.toastUndoBtn.addEventListener('click', function () {
+        if (!undoPayload) return;
+        var sem = state.semesters.find(function (s) { return s.id === undoPayload.semesterId; });
+        if (sem) {
+          sem.modules.splice(undoPayload.index, 0, undoPayload.module);
+          saveState();
+          renderAll();
+          showToast('Restored "' + undoPayload.module.name + '"', false);
+        }
+        undoPayload = null;
+      });
+
+      /* CSV Export (UTF-8 with BOM + formula-injection escaping) */
+      refs.exportCsvBtn.addEventListener('click', function () {
+        var rows = getAllModulesWithSemester();
+        if (rows.length === 0) {
+          showToast('No modules to export yet', false);
+          return;
+        }
+        var header = ['Semester', 'Subject', 'Credits', 'Grade', 'Grade Point', 'Quality Points', 'Scale'];
+        var lines = [header.map(csvCell).join(',')];
+
+        rows.forEach(function (item) {
+          var m = item.module;
+          var gp = getGradePoint(m.grade, state.scale);
+          var qp = m.credits * gp;
+          lines.push([
+            item.semesterName,
+            m.name,
+            formatCredits(m.credits),
+            m.grade,
+            gp.toFixed(2),
+            qp.toFixed(2),
+            state.scale.toFixed(1)
+          ].map(csvCell).join(','));
+        });
+
+        var cumStats = calcStats(rows.map(function (r) { return r.module; }), state.scale);
+        lines.push('');
+        lines.push([
+          'CUMULATIVE TOTAL',
+          '',
+          formatCredits(cumStats.credits),
+          getStanding(cumStats.gpa, cumStats.credits > 0).en,
+          formatGPA(cumStats.gpa),
+          cumStats.qualityPoints.toFixed(2),
+          state.scale.toFixed(1)
+        ].map(csvCell).join(','));
+
+        var csvContent = '\uFEFF' + lines.join('\r\n');
+        var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        var url = URL.createObjectURL(blob);
+        var now = new Date();
+        var stamp = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+        var a = el('a', { href: url, download: 'ms-gpa-report-' + stamp + '.csv' });
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        showToast('Exported CSV report (' + rows.length + ' modules)', false);
+      });
+
+      /* Initial render */
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

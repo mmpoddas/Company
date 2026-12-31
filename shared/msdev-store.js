@@ -126,8 +126,8 @@
         {
           id: 'M-002',
           category: 'product',
-          text: 'Product #1: Daily Expense Tracker (products/expense-tracker/) දැනටමත් හදලා GitHub Pages වල live කරලා තියෙනවා.',
-          source: 'Initial Launch',
+          text: 'Live Products: Product #1 Daily Expense Tracker (/products/expense-tracker/) සහ Product #2 GPA Calculator (/products/gpa-calculator/) දෙකම GitHub Pages වල live කරලා තියෙනවා.',
+          source: 'Live Launch',
           createdAt: todayShort()
         },
         {

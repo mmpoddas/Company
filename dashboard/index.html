@@ -213,6 +213,7 @@
         <button id="brain-btn" type="button" class="btn brain-off">🧠 Connect Free AI</button>
         <a class="btn btn-primary" href="../boardroom/index.html">🎥 Live AI Meeting Room</a>
         <button id="run-all-btn" type="button" class="btn btn-success">⚡ වැඩ ටික Run කරන්න</button>
+        <button id="help-btn" type="button" class="btn">? උදව්</button>
         <a class="btn" href="../index.html">← Home</a>
       </div>
     </header>
@@ -225,16 +226,25 @@
     <!-- Single-Row Accessible Tabs -->
     <div role="tablist" aria-label="MS Development Command Center">
       <button type="button" role="tab" id="tab-overview" aria-selected="true" tabindex="0">📊 සාරාංශය (Overview)</button>
+      <button type="button" role="tab" id="tab-apps" aria-selected="false" tabindex="-1">🚀 Live Apps (2)</button>
       <button type="button" role="tab" id="tab-tasks" aria-selected="false" tabindex="-1">📋 වැඩ පුවරුව (Tasks)</button>
       <button type="button" role="tab" id="tab-deliverables" aria-selected="false" tabindex="-1">📦 නිමකළ වැඩ (Deliverables)</button>
       <button type="button" role="tab" id="tab-memory" aria-selected="false" tabindex="-1">🧠 මතකය & Meetings</button>
       <button type="button" role="tab" id="tab-team" aria-selected="false" tabindex="-1">🤖 AI කණ්ඩායම</button>
-      <button type="button" role="tab" id="tab-settings" aria-selected="false" tabindex="-1">⚙️ Sync & Backup</button>
+      <button type="button" role="tab" id="tab-settings" aria-selected="false" tabindex="-1">🔐 DB / Login & Backup</button>
     </div>
 
     <!-- TAB 1: OVERVIEW -->
     <section role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" tabindex="0" style="display:grid;gap:14px;">
       <div class="kpi-grid" id="kpi-grid"></div>
+
+      <div class="card">
+        <div class="row">
+          <h2 class="section-title">🚀 Live Apps & Links (ඔක්කොම 1 Click!)</h2>
+          <button type="button" class="btn btn-sm" id="see-all-apps-btn">View All →</button>
+        </div>
+        <div class="bot-strip" id="overview-apps-strip"></div>
+      </div>
 
       <div class="card">
         <div class="row">
@@ -260,6 +270,17 @@
           <div class="feed" id="activity-list"></div>
         </div>
       </div>
+    </section>
+
+    <!-- TAB 1B: LIVE APPS -->
+    <section role="tabpanel" id="panel-apps" aria-labelledby="tab-apps" hidden style="display:grid;gap:14px;">
+      <div class="toolbar">
+        <div>
+          <h2 class="section-title">🚀 Live Deployed Apps & Links (Rs. 0 GitHub Pages)</h2>
+          <p class="sub">MS Development AI Team එක හදලා live publish කරපු හැම app එකක්ම සහ direct share links මෙතන තියෙනවා!</p>
+        </div>
+      </div>
+      <div class="grid-team" id="live-apps-grid"></div>
     </section>
 
     <!-- TAB 2: TASKS -->
@@ -340,11 +361,22 @@
           <div class="row" style="justify-content:flex-start;">
             <a class="btn btn-sm" href="https://github.com/mmpoddas/Company" target="_blank" rel="noopener">GitHub Repo</a>
             <a class="btn btn-sm" href="https://github.com/mmpoddas/Company/issues" target="_blank" rel="noopener">Boss Order Issues</a>
-            <a class="btn btn-sm" href="../products/expense-tracker/index.html">Product #1: Expense Tracker</a>
+            <a class="btn btn-sm" href="../products/expense-tracker/index.html">Expense Tracker</a>
+            <a class="btn btn-sm" href="../products/gpa-calculator/index.html">GPA Calculator</a>
           </div>
         </div>
         <div class="card">
-          <h2 class="section-title">⚠️ Reset Company Data</h2>
+          <div class="row">
+            <h2 class="section-title">🔐 Real Admin Login & Cloud DB</h2>
+            <span class="badge st-review">Not Connected Yet</span>
+          </div>
+          <p class="sub">
+            Public website එකක fake hardcoded password එකක් (<code>admin/1234</code>) දැමීම ආරක්ෂිත නැත!
+            ඇත්ත <strong>Admin Login (Firebase Auth)</strong> + <strong>Cloud Database (Firestore)</strong> Phone ↔ PC auto-sync එකක් <strong>Rs. 0 Starter Tier</strong> එකෙන් connect කරන්න, Antigravity chat එකේ <strong>Google Cloud</strong> plugin card එක Connect කරලා මට message එකක් එවන්න!
+          </p>
+          <div class="muted">Current storage mode: Browser <code>localStorage</code> (device-only, safe backup via JSON export).</div>
+          <hr style="border:none;border-top:1px solid var(--border);margin:6px 0;" />
+          <h3 style="margin:0;font-size:13px;">⚠️ Reset Company Data</h3>
           <p class="sub">Local browser data reset කරලා default MS Development state එකට ගන්න (API Key එක erase වෙන්නේ නැත).</p>
           <div>
             <button type="button" id="reset-btn" class="btn btn-danger btn-sm">Reset Default Data</button>
@@ -515,6 +547,32 @@
         <button type="button" class="btn btn-sm" id="mtg-close">✕</button>
       </div>
       <pre class="doc-view" id="mtg-detail"></pre>
+    </div>
+  </dialog>
+
+  <!-- Dialog: Help & Support Guide -->
+  <dialog id="help-dialog" closedby="any" aria-labelledby="help-dlg-title">
+    <div class="dlg-body">
+      <div class="dlg-head">
+        <h1 id="help-dlg-title">? MS Development — සරල Guide & Support</h1>
+        <button type="button" class="btn btn-sm" id="help-close">✕</button>
+      </div>
+      <div class="card" style="gap:6px;">
+        <strong style="font-size:13px;">1. AI Team Room එකේ කතා කරලා වැඩ දෙන්නේ කොහොමද?</strong>
+        <p class="sub"><strong>Live AI Meeting Room</strong> open කරලා free Gemini/Groq key එක connect කරන්න → mic එකෙන් හෝ chat එකෙන් කතා කරන්න → අවසානයේ <strong>✅ End & Do Work</strong> ඔබන්න → Memory save වෙලා Tasks + Deliverables auto හැදෙයි!</p>
+      </div>
+      <div class="card" style="gap:6px;">
+        <strong style="font-size:13px;">2. අලුත් app එකකට Live Link එකක් ගන්නේ කොහොමද?</strong>
+        <p class="sub">Bot කෙනෙක් Deliverable එකක් හැදුවම <strong>Open / Preview</strong> ඔබලා test කරන්න. ඇත්ත live URL එකක් (`mmpoddas.github.io/Company/products/...`) හදන්න <strong>→ GitHub Issue</strong> ඔබන්න හෝ Antigravity chat එකේ "මේක live link එකට දාන්න" කියන්න — <strong>Roshan subagent</strong> code එක GitHub Pages වල publish කරයි!</p>
+      </div>
+      <div class="card" style="gap:6px;">
+        <strong style="font-size:13px;">3. Real Admin Login + Cloud Database (Phone ↔ PC Sync)?</strong>
+        <p class="sub">Public site එකක fake password දාන්නේ නැත. ඇත්ත <strong>Firebase Auth + Firestore (Rs. 0 Starter Tier)</strong> connect කරන්න chat එකේ <strong>Google Cloud</strong> plugin card එක connect කරන්න!</p>
+      </div>
+      <div class="row" style="justify-content:flex-end;">
+        <a class="btn btn-sm" href="https://github.com/mmpoddas/Company/issues/new?labels=ai-task" target="_blank" rel="noopener">→ Open Support / Boss Order</a>
+        <button type="button" class="btn btn-primary btn-sm" id="help-ok">හරි (Got it)</button>
+      </div>
     </div>
   </dialog>
 
@@ -1141,8 +1199,101 @@
       toast('Company data reset to default.');
     });
 
+    // ---- Live Apps Catalog ----
+    const LIVE_APPS = [
+      {
+        title: 'Daily Expense Tracker',
+        sinhala: 'දෛනික වියදම් සටහන',
+        tag: 'LIVE • Product #1',
+        desc: 'Income/Expense, SVG chart, month selector, CSV export, dark/light theme, offline localStorage.',
+        href: '../products/expense-tracker/index.html',
+        url: 'https://mmpoddas.github.io/Company/products/expense-tracker/'
+      },
+      {
+        title: 'GPA Calculator',
+        sinhala: 'GPA ගණකය (4.0 & 4.2)',
+        tag: 'LIVE • Product #2',
+        desc: 'Multi-semester GPA/CGPA, Sri Lankan class standing, SVG gauge, What-If target calculator, CSV export.',
+        href: '../products/gpa-calculator/index.html',
+        url: 'https://mmpoddas.github.io/Company/products/gpa-calculator/'
+      },
+      {
+        title: 'AI Team Room',
+        sinhala: 'Bots 5 දෙනා එක්ක Voice Meeting',
+        tag: 'LIVE • Connected OS',
+        desc: 'Real Gemini/Groq/OpenRouter AI brain, voice chat, persistent memory, End & Do Work.',
+        href: '../boardroom/index.html',
+        url: 'https://mmpoddas.github.io/Company/boardroom/'
+      },
+      {
+        title: 'MS Development Home',
+        sinhala: 'නිල Company Website',
+        tag: 'LIVE • Website',
+        desc: 'Public landing page linking all live products, AI Team, and Command Center.',
+        href: '../index.html',
+        url: 'https://mmpoddas.github.io/Company/'
+      },
+      {
+        title: 'Boss Order Issues',
+        sinhala: 'GitHub Automation Queue',
+        tag: 'GitHub Free',
+        desc: 'Submit new app ideas, updates, or bug fixes directly to the AI Team on GitHub.',
+        href: 'https://github.com/mmpoddas/Company/issues',
+        url: 'https://github.com/mmpoddas/Company/issues',
+        external: true
+      }
+    ];
+
+    function renderLiveApps() {
+      const strip = $('overview-apps-strip');
+      strip.innerHTML = '';
+      LIVE_APPS.slice(0, 4).forEach(app => {
+        const box = el('div', { class: 'bot-mini', style: 'justify-content:space-between;flex-wrap:wrap;' });
+        const info = el('div', { style: 'min-width:0;flex:1;' });
+        info.append(el('div', { style: 'font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' }, app.title));
+        info.append(el('div', { class: 'muted' }, app.tag));
+        const open = el('a', { class: 'btn btn-primary btn-sm', href: app.href }, 'Open ↗');
+        if (app.external) { open.target = '_blank'; open.rel = 'noopener'; }
+        box.append(info, open);
+        strip.append(box);
+      });
+
+      const grid = $('live-apps-grid');
+      grid.innerHTML = '';
+      LIVE_APPS.forEach(app => {
+        const card = el('div', { class: 'card' });
+        const top = el('div', { class: 'row' });
+        top.append(el('span', { class: 'badge st-done' }, app.tag));
+        card.append(top);
+        card.append(el('div', { class: 'task-title' }, `${app.title} — ${app.sinhala}`));
+        card.append(el('div', { class: 'task-desc' }, app.desc));
+        card.append(el('div', { class: 'muted', style: 'word-break:break-all;font-family:monospace;font-size:11px;' }, app.url));
+        const actions = el('div', { class: 'row', style: 'justify-content:flex-start;margin-top:auto;padding-top:6px;' });
+        const open = el('a', { class: 'btn btn-primary btn-sm', href: app.href }, 'Open App ↗');
+        if (app.external) { open.target = '_blank'; open.rel = 'noopener'; }
+        const copy = el('button', { type: 'button', class: 'btn btn-sm' }, 'Copy Link');
+        copy.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(app.url);
+            toast(`✓ Copied: ${app.title}`);
+          } catch {
+            toast(app.url);
+          }
+        });
+        actions.append(open, copy);
+        card.append(actions);
+        grid.append(card);
+      });
+    }
+
+    $('see-all-apps-btn').addEventListener('click', () => selectTab($('tab-apps'), true));
+    $('help-btn').addEventListener('click', () => $('help-dialog').showModal());
+    $('help-close').addEventListener('click', () => $('help-dialog').close());
+    $('help-ok').addEventListener('click', () => $('help-dialog').close());
+
     function renderAll() {
       updateBrainUI();
+      renderLiveApps();
       const state = Store.loadState();
       renderOverview(state);
       renderTasks(state);
