@@ -1,0 +1,814 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'models.dart';
+import 'services/firebase_service.dart';
+import 'services/updater_service.dart';
+import 'services/youtube_service.dart';
+
+enum RepeatOption { off, all, one }
+
+class MishraaController extends ChangeNotifier {
+  MishraaController() {
+    _init();
+  }
+
+  final MishraaYouTubeService ytService = MishraaYouTubeService();
+  final FirebaseService firebase = FirebaseService();
+  final UpdaterService updater = UpdaterService();
+  final AudioPlayer mainPlayer = AudioPlayer();
+  final AudioPlayer deckBPlayer = AudioPlayer();
+
+  late SharedPreferences _prefs;
+  final Map<String, MishraaTrack> _known = {};
+
+  AppThemeOption theme = AppThemeOption.crimson;
+  int selectedTab = 0; // 0 Home, 1 Search, 2 Mix, 3 Library, 4 Profile
+  bool showAuthScreen = true;
+  bool guestMode = false;
+  UserSession? session;
+  bool authBusy = false;
+  String authMessage = '';
+  String toast = '';
+  Timer? _toastTimer;
+
+  // Live Discovery & Search
+  String selectedCategory = 'All';
+  bool loadingHome = false;
+  List<MishraaTrack> discoverTracks = [];
+  bool searching = false;
+  String searchQuery = '';
+  List<MishraaTrack> searchResults = [];
+
+  // Library & Offline Downloads
+  List<MishraaTrack> likedTracks = [];
+  List<MishraaPlaylist> playlists = [];
+  List<MishraaTrack> recentTracks = [];
+  Set<String> downloadedIds = {};
+  Map<String, double> downloadProgress = {};
+  double offlineSizeMb = 0;
+
+  // Playback
+  List<MishraaTrack> queue = [];
+  MishraaTrack? currentTrack;
+  bool isPlaying = false;
+  bool buffering = false;
+  Duration position = Duration.zero;
+  Duration duration = Duration.zero;
+  bool shuffle = false;
+  RepeatOption repeatMode = RepeatOption.off;
+  double speed = 1.0;
+  int sleepMinutesLeft = 0;
+  Timer? _sleepTimer;
+  String lyricsText = '';
+  bool lyricsLoading = false;
+
+  // Dual-Deck DJ Mix Lab
+  MishraaTrack? deckATrack;
+  MishraaTrack? deckBTrack;
+  bool deckBPlaying = false;
+  double crossfader = 0.0; // 0 = A, 1 = B
+  bool autoMixRunning = false;
+  Timer? _autoMixTimer;
+
+  // Optional custom API settings (stored ONLY locally on device)
+  String customApiBaseUrl = '';
+  String customApiKey = '';
+
+  // GitHub Auto-Updater
+  UpdateInfo? updateInfo;
+  bool showUpdateDialog = false;
+  bool checkingUpdate = false;
+  bool updatingApk = false;
+  double updateProgress = 0;
+  String updateStatus = '';
+  File? downloadedApk;
+
+  Future<void> _init() async {
+    _prefs = await SharedPreferences.getInstance();
+    _restoreState();
+    _wirePlayers();
+    unawaited(refreshDiscover(selectedCategory));
+    unawaited(checkForUpdate(silent: true));
+  }
+
+  void _wirePlayers() {
+    mainPlayer.playingStream.listen((p) {
+      isPlaying = p;
+      notifyListeners();
+    });
+    mainPlayer.positionStream.listen((pos) {
+      position = pos;
+      notifyListeners();
+    });
+    mainPlayer.durationStream.listen((dur) {
+      if (dur != null) {
+        duration = dur;
+        notifyListeners();
+      }
+    });
+    mainPlayer.processingStateStream.listen((st) {
+      buffering = st == ProcessingState.loading || st == ProcessingState.buffering;
+      if (st == ProcessingState.completed) {
+        if (repeatMode == RepeatOption.one) {
+          mainPlayer.seek(Duration.zero);
+          mainPlayer.play();
+        } else {
+          playNext();
+        }
+      }
+      notifyListeners();
+    });
+    deckBPlayer.playingStream.listen((p) {
+      deckBPlaying = p;
+      notifyListeners();
+    });
+  }
+
+  void _restoreState() {
+    theme = AppThemeOption.fromKey(_prefs.getString('theme'));
+    guestMode = _prefs.getBool('guest_mode') ?? false;
+    final uid = _prefs.getString('auth_uid');
+    final email = _prefs.getString('auth_email');
+    final name = _prefs.getString('auth_name');
+    final idTok = _prefs.getString('auth_id_token');
+    final refTok = _prefs.getString('auth_refresh_token');
+    if (uid != null && email != null && idTok != null && refTok != null) {
+      session = UserSession(uid: uid, email: email, displayName: name ?? email.split('@').first, idToken: idTok, refreshToken: refTok);
+    }
+    showAuthScreen = session == null && !guestMode;
+
+    likedTracks = _loadTracks('liked_tracks');
+    recentTracks = _loadTracks('recent_tracks');
+    playlists = _loadPlaylists('playlists');
+    customApiBaseUrl = _prefs.getString('custom_api_base') ?? '';
+    customApiKey = _prefs.getString('custom_api_key') ?? '';
+    for (final t in [...likedTracks, ...recentTracks]) {
+      _known[t.id] = t;
+    }
+    unawaited(_refreshOfflineCache());
+    if (session != null) {
+      unawaited(_syncFromCloud(session!));
+    }
+    notifyListeners();
+  }
+
+  Future<Directory> _downloadsDir() async {
+    final base = await getApplicationDocumentsDirectory();
+    final dir = Directory('${base.path}/mishraa_downloads');
+    if (!await dir.exists()) await dir.create(recursive: true);
+    return dir;
+  }
+
+  Future<File> _offlineFile(String trackId) async {
+    final dir = await _downloadsDir();
+    final safe = trackId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    return File('${dir.path}/$safe.m4a');
+  }
+
+  Future<void> _refreshOfflineCache() async {
+    final dir = await _downloadsDir();
+    final ids = <String>{};
+    var totalBytes = 0;
+    if (await dir.exists()) {
+      for (final f in dir.listSync().whereType<File>()) {
+        if (f.path.endsWith('.m4a')) {
+          final len = f.lengthSync();
+          if (len > 10000) {
+            totalBytes += len;
+            ids.add(f.uri.pathSegments.last.replaceAll('.m4a', ''));
+          }
+        }
+      }
+    }
+    downloadedIds = ids;
+    offlineSizeMb = totalBytes / (1024 * 1024);
+    notifyListeners();
+  }
+
+  bool isDownloaded(String trackId) {
+    final safe = trackId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    return downloadedIds.contains(safe);
+  }
+
+  void _saveTracks(String key, List<MishraaTrack> list) {
+    _prefs.setString(key, jsonEncode(list.take(150).map((t) => t.toJson()).toList()));
+  }
+
+  List<MishraaTrack> _loadTracks(String key) {
+    try {
+      final raw = _prefs.getString(key) ?? '[]';
+      final arr = jsonDecode(raw) as List;
+      return arr.map((e) => MishraaTrack.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  void _savePlaylists(List<MishraaPlaylist> list) {
+    _prefs.setString('playlists', jsonEncode(list.map((p) => p.toJson()).toList()));
+  }
+
+  List<MishraaPlaylist> _loadPlaylists(String key) {
+    try {
+      final raw = _prefs.getString(key) ?? '[]';
+      final arr = jsonDecode(raw) as List;
+      return arr.map((e) => MishraaPlaylist.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  void showToastMsg(String msg) {
+    toast = msg;
+    notifyListeners();
+    _toastTimer?.cancel();
+    _toastTimer = Timer(const Duration(seconds: 3), () {
+      toast = '';
+      notifyListeners();
+    });
+  }
+
+  void selectTab(int idx) {
+    selectedTab = idx;
+    if (idx == 2) _applyVolumes();
+    notifyListeners();
+  }
+
+  void setTheme(AppThemeOption opt) {
+    theme = opt;
+    _prefs.setString('theme', opt.key);
+    notifyListeners();
+    if (session != null) {
+      unawaited(firebase.saveUserProfile(session!, opt.key));
+    }
+  }
+
+  // ---- Auth ----
+  void _persistSession(UserSession? s) {
+    session = s;
+    if (s == null) {
+      _prefs.remove('auth_uid');
+      _prefs.remove('auth_email');
+      _prefs.remove('auth_name');
+      _prefs.remove('auth_id_token');
+      _prefs.remove('auth_refresh_token');
+    } else {
+      _prefs.setString('auth_uid', s.uid);
+      _prefs.setString('auth_email', s.email);
+      _prefs.setString('auth_name', s.displayName);
+      _prefs.setString('auth_id_token', s.idToken);
+      _prefs.setString('auth_refresh_token', s.refreshToken);
+    }
+  }
+
+  Future<void> signIn(String email, String pass) async {
+    authBusy = true;
+    authMessage = '';
+    notifyListeners();
+    try {
+      final s = await firebase.signIn(email, pass);
+      _persistSession(s);
+      _prefs.setBool('guest_mode', false);
+      guestMode = false;
+      showAuthScreen = false;
+      showToastMsg('Welcome back, ${s.displayName}! 🎵');
+      unawaited(_syncFromCloud(s));
+    } catch (e) {
+      authMessage = e.toString().replaceFirst('Exception: ', '');
+    } finally {
+      authBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> signUp(String name, String email, String pass) async {
+    authBusy = true;
+    authMessage = '';
+    notifyListeners();
+    try {
+      final s = await firebase.signUp(name, email, pass);
+      _persistSession(s);
+      _prefs.setBool('guest_mode', false);
+      guestMode = false;
+      showAuthScreen = false;
+      showToastMsg('Mishraa account created! ☁ Synced');
+    } catch (e) {
+      authMessage = e.toString().replaceFirst('Exception: ', '');
+    } finally {
+      authBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> resetPassword(String email) async {
+    authBusy = true;
+    notifyListeners();
+    try {
+      await firebase.resetPassword(email);
+      authMessage = '✓ Reset link sent to $email';
+    } catch (e) {
+      authMessage = e.toString().replaceFirst('Exception: ', '');
+    } finally {
+      authBusy = false;
+      notifyListeners();
+    }
+  }
+
+  void continueAsGuest() {
+    guestMode = true;
+    showAuthScreen = false;
+    _prefs.setBool('guest_mode', true);
+    showToastMsg('Guest mode active');
+    notifyListeners();
+  }
+
+  void openLogin() {
+    showAuthScreen = true;
+    notifyListeners();
+  }
+
+  void signOut() {
+    _persistSession(null);
+    guestMode = false;
+    showAuthScreen = true;
+    _prefs.setBool('guest_mode', false);
+    notifyListeners();
+  }
+
+  Future<void> _syncFromCloud(UserSession s) async {
+    final active = await firebase.refreshSession(s) ?? s;
+    _persistSession(active);
+    final remoteTheme = await firebase.fetchUserTheme(active);
+    if (remoteTheme != null && remoteTheme.isNotEmpty) {
+      theme = AppThemeOption.fromKey(remoteTheme);
+      _prefs.setString('theme', theme.key);
+    }
+    final remoteLiked = await firebase.fetchLikedTracks(active);
+    if (remoteLiked.isNotEmpty) {
+      final seen = <String>{};
+      final merged = <MishraaTrack>[];
+      for (final t in [...remoteLiked, ...likedTracks]) {
+        if (seen.add(t.id)) {
+          merged.add(t);
+          _known[t.id] = t;
+        }
+      }
+      likedTracks = merged;
+      _saveTracks('liked_tracks', likedTracks);
+    }
+    final remotePl = await firebase.fetchPlaylists(active);
+    if (remotePl.isNotEmpty) {
+      final seen = <String>{};
+      playlists = [...remotePl, ...playlists].where((p) => seen.add(p.id)).toList();
+      _savePlaylists(playlists);
+    }
+    notifyListeners();
+  }
+
+  // ---- Discovery & Search ----
+  Future<void> refreshDiscover(String category) async {
+    selectedCategory = category;
+    loadingHome = true;
+    notifyListeners();
+    try {
+      final items = await ytService.discoverByCategory(category, limit: 18);
+      for (final t in items) {
+        _known[t.id] = t;
+      }
+      discoverTracks = items;
+      deckATrack ??= items.isNotEmpty ? items.first : null;
+      deckBTrack ??= items.length > 1 ? items[1] : null;
+    } catch (e) {
+      showToastMsg('⚠ Load error: $e');
+    } finally {
+      loadingHome = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> runSearch(String query) async {
+    final q = query.trim();
+    if (q.isEmpty) return;
+    searchQuery = q;
+    searching = true;
+    notifyListeners();
+    try {
+      final items = await ytService.searchSongs(q, limit: 20);
+      for (final t in items) {
+        _known[t.id] = t;
+      }
+      searchResults = items;
+    } catch (e) {
+      showToastMsg('⚠ Search error: $e');
+    } finally {
+      searching = false;
+      notifyListeners();
+    }
+  }
+
+  // ---- Audio Playback ----
+  Future<void> playTrack(MishraaTrack track, {List<MishraaTrack>? newQueue}) async {
+    _known[track.id] = track;
+    if (newQueue != null && newQueue.isNotEmpty) queue = List.of(newQueue);
+    if (queue.isEmpty) queue = [track];
+
+    currentTrack = track;
+    deckATrack = track;
+    buffering = true;
+    lyricsText = '';
+    position = Duration.zero;
+    duration = Duration(seconds: track.durationSec);
+    recentTracks = [track, ...recentTracks.where((t) => t.id != track.id)].take(30).toList();
+    _saveTracks('recent_tracks', recentTracks);
+    notifyListeners();
+
+    try {
+      final offline = await _offlineFile(track.id);
+      if (await offline.exists() && await offline.length() > 10000) {
+        await mainPlayer.setFilePath(offline.path);
+      } else if (track.source == 'local') {
+        await mainPlayer.setFilePath(track.streamRef);
+      } else {
+        final streamUrl = await ytService.getAudioStreamUrl(track.streamRef);
+        await mainPlayer.setUrl(streamUrl);
+      }
+      await mainPlayer.setSpeed(speed);
+      _applyVolumes();
+      await mainPlayer.play();
+    } catch (e) {
+      buffering = false;
+      isPlaying = false;
+      showToastMsg('⚠ Audio error: $e');
+      notifyListeners();
+    }
+  }
+
+  Future<void> togglePlayPause() async {
+    if (currentTrack == null) {
+      if (discoverTracks.isNotEmpty) {
+        await playTrack(discoverTracks.first, newQueue: discoverTracks);
+      }
+      return;
+    }
+    if (mainPlayer.playing) {
+      await mainPlayer.pause();
+    } else {
+      await mainPlayer.play();
+    }
+  }
+
+  Future<void> seekTo(Duration pos) async => mainPlayer.seek(pos);
+
+  Future<void> playNext() async {
+    if (queue.isEmpty) return;
+    if (shuffle && queue.length > 1) {
+      final pool = queue.where((t) => t.id != currentTrack?.id).toList();
+      await playTrack(pool[math.Random().nextInt(pool.length)]);
+      return;
+    }
+    final idx = queue.indexWhere((t) => t.id == currentTrack?.id);
+    final nextIdx = idx + 1;
+    if (nextIdx >= queue.length) {
+      if (repeatMode == RepeatOption.all) {
+        await playTrack(queue.first);
+      }
+      return;
+    }
+    await playTrack(queue[nextIdx]);
+  }
+
+  Future<void> playPrev() async {
+    if (position.inSeconds > 4) {
+      await seekTo(Duration.zero);
+      return;
+    }
+    if (queue.isEmpty) return;
+    final idx = queue.indexWhere((t) => t.id == currentTrack?.id);
+    final prevIdx = idx <= 0 ? queue.length - 1 : idx - 1;
+    await playTrack(queue[prevIdx]);
+  }
+
+  void toggleShuffle() {
+    shuffle = !shuffle;
+    notifyListeners();
+  }
+
+  void cycleRepeat() {
+    repeatMode = switch (repeatMode) {
+      RepeatOption.off => RepeatOption.all,
+      RepeatOption.all => RepeatOption.one,
+      RepeatOption.one => RepeatOption.off,
+    };
+    notifyListeners();
+  }
+
+  Future<void> setSpeed(double s) async {
+    speed = s.clamp(0.75, 1.5);
+    await mainPlayer.setSpeed(speed);
+    notifyListeners();
+  }
+
+  void setSleepTimer(int minutes) {
+    _sleepTimer?.cancel();
+    sleepMinutesLeft = minutes;
+    notifyListeners();
+    if (minutes <= 0) {
+      showToastMsg('Sleep timer off');
+      return;
+    }
+    showToastMsg('Sleep timer: ${minutes}m');
+    _sleepTimer = Timer.periodic(const Duration(minutes: 1), (timer) {
+      sleepMinutesLeft--;
+      if (sleepMinutesLeft <= 0) {
+        timer.cancel();
+        mainPlayer.pause();
+        deckBPlayer.pause();
+        showToastMsg('Good night! Playback paused.');
+      }
+      notifyListeners();
+    });
+  }
+
+  Future<void> loadLyrics() async {
+    final t = currentTrack;
+    if (t == null) return;
+    lyricsLoading = true;
+    notifyListeners();
+    final res = await ytService.fetchLyrics(t.title, t.artist);
+    lyricsText = res.isNotEmpty ? res : 'No synced lyrics found for "${t.title}".';
+    lyricsLoading = false;
+    notifyListeners();
+  }
+
+  // ---- Dual-Deck DJ Mix Lab ----
+  Future<void> loadDeckB(MishraaTrack track) async {
+    deckBTrack = track;
+    notifyListeners();
+    try {
+      final offline = await _offlineFile(track.id);
+      if (await offline.exists() && await offline.length() > 10000) {
+        await deckBPlayer.setFilePath(offline.path);
+      } else {
+        final url = await ytService.getAudioStreamUrl(track.streamRef);
+        await deckBPlayer.setUrl(url);
+      }
+      _applyVolumes();
+      await deckBPlayer.play();
+      showToastMsg('Deck B ready: ${track.title}');
+    } catch (e) {
+      showToastMsg('Deck B error: $e');
+    }
+  }
+
+  Future<void> toggleDeckB() async {
+    if (deckBPlayer.playing) {
+      await deckBPlayer.pause();
+    } else if (deckBTrack != null) {
+      _applyVolumes();
+      await deckBPlayer.play();
+    } else if (discoverTracks.length > 1) {
+      await loadDeckB(discoverTracks[1]);
+    }
+  }
+
+  void setCrossfader(double v) {
+    crossfader = v.clamp(0.0, 1.0);
+    _applyVolumes();
+    notifyListeners();
+  }
+
+  void _applyVolumes() {
+    if (selectedTab == 2) {
+      final angle = crossfader * math.pi / 2.0;
+      mainPlayer.setVolume(math.cos(angle).clamp(0.0, 1.0));
+      deckBPlayer.setVolume(math.sin(angle).clamp(0.0, 1.0));
+    } else {
+      mainPlayer.setVolume(1.0);
+      deckBPlayer.setVolume(0.0);
+    }
+  }
+
+  void triggerAutoMix() {
+    _autoMixTimer?.cancel();
+    final target = crossfader < 0.5 ? 1.0 : 0.0;
+    if (target == 1.0 && !deckBPlayer.playing && deckBTrack != null) deckBPlayer.play();
+    if (target == 0.0 && !mainPlayer.playing && deckATrack != null) mainPlayer.play();
+    final start = crossfader;
+    var step = 0;
+    const totalSteps = 25;
+    autoMixRunning = true;
+    notifyListeners();
+    _autoMixTimer = Timer.periodic(const Duration(milliseconds: 120), (timer) {
+      step++;
+      setCrossfader(start + (target - start) * (step / totalSteps));
+      if (step >= totalSteps) {
+        timer.cancel();
+        autoMixRunning = false;
+        showToastMsg(target == 1.0 ? 'Auto-Mix → Deck B 🎛' : 'Auto-Mix → Deck A 🎛');
+        notifyListeners();
+      }
+    });
+  }
+
+  // ---- Downloads ----
+  Future<void> downloadTrack(MishraaTrack track) async {
+    if (isDownloaded(track.id)) {
+      showToastMsg('Already saved offline ✓');
+      return;
+    }
+    _known[track.id] = track;
+    downloadProgress = {...downloadProgress, track.id: 0.05};
+    notifyListeners();
+    try {
+      final dest = await _offlineFile(track.id);
+      await ytService.downloadAudioFile(
+        videoId: track.streamRef,
+        destination: dest,
+        onProgress: (p) {
+          downloadProgress = {...downloadProgress, track.id: p};
+          notifyListeners();
+        },
+      );
+      downloadProgress = Map.of(downloadProgress)..remove(track.id);
+      await _refreshOfflineCache();
+      showToastMsg('⬇ Saved offline: ${track.title}');
+    } catch (e) {
+      downloadProgress = Map.of(downloadProgress)..remove(track.id);
+      showToastMsg('✕ Download error: $e');
+      notifyListeners();
+    }
+  }
+
+  Future<void> deleteDownload(String trackId) async {
+    final f = await _offlineFile(trackId);
+    if (await f.exists()) await f.delete();
+    await _refreshOfflineCache();
+    showToastMsg('Deleted offline file');
+  }
+
+  List<MishraaTrack> get offlineTracks {
+    final pool = <String, MishraaTrack>{};
+    for (final t in [...discoverTracks, ...searchResults, ...likedTracks, ...recentTracks]) {
+      if (isDownloaded(t.id)) pool[t.id] = t;
+    }
+    return pool.values.toList();
+  }
+
+  // ---- Likes & Playlists ----
+  bool isLiked(String id) => likedTracks.any((t) => t.id == id);
+
+  void toggleLike(MishraaTrack t) {
+    _known[t.id] = t;
+    final exists = isLiked(t.id);
+    if (exists) {
+      likedTracks = likedTracks.where((x) => x.id != t.id).toList();
+      showToastMsg('Removed from Liked');
+    } else {
+      likedTracks = [t, ...likedTracks];
+      showToastMsg('♥ Added to Liked Songs');
+    }
+    _saveTracks('liked_tracks', likedTracks);
+    notifyListeners();
+    if (session != null) {
+      if (exists) {
+        unawaited(firebase.removeLikedTrack(session!, t.id));
+      } else {
+        unawaited(firebase.saveLikedTrack(session!, t));
+      }
+    }
+  }
+
+  void createPlaylist(String name, String desc) {
+    if (name.trim().isEmpty) return;
+    final p = MishraaPlaylist(
+      id: 'pl_${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}',
+      name: name.trim(),
+      description: desc.trim(),
+      colorHex: '#FF2E63',
+    );
+    playlists = [p, ...playlists];
+    _savePlaylists(playlists);
+    notifyListeners();
+    if (session != null) unawaited(firebase.savePlaylist(session!, p));
+    showToastMsg('Playlist created: ${p.name}');
+  }
+
+  void addTrackToPlaylist(String playlistId, MishraaTrack t) {
+    _known[t.id] = t;
+    playlists = playlists.map((p) {
+      if (p.id == playlistId && !p.trackIds.contains(t.id)) {
+        final updated = p.copyWith(trackIds: [...p.trackIds, t.id]);
+        if (session != null) unawaited(firebase.savePlaylist(session!, updated));
+        return updated;
+      }
+      return p;
+    }).toList();
+    _savePlaylists(playlists);
+    showToastMsg('Added to playlist');
+    notifyListeners();
+  }
+
+  void deletePlaylist(String id) {
+    playlists = playlists.where((p) => p.id != id).toList();
+    _savePlaylists(playlists);
+    if (session != null) unawaited(firebase.deletePlaylist(session!, id));
+    notifyListeners();
+  }
+
+  List<MishraaTrack> tracksForIds(List<String> ids) =>
+      ids.map((id) => _known[id]).whereType<MishraaTrack>().toList();
+
+  void saveCustomApi(String base, String key) {
+    customApiBaseUrl = base.trim();
+    customApiKey = key.trim();
+    _prefs.setString('custom_api_base', customApiBaseUrl);
+    _prefs.setString('custom_api_key', customApiKey);
+    showToastMsg('Saved locally on device ✓');
+    notifyListeners();
+  }
+
+  // ---- GitHub Auto-Updater ----
+  Future<void> checkForUpdate({bool silent = false}) async {
+    if (checkingUpdate) return;
+    checkingUpdate = true;
+    notifyListeners();
+    try {
+      final info = await updater.checkForUpdate();
+      updateInfo = info;
+      showUpdateDialog = info != null;
+      if (!silent) {
+        showToastMsg(info == null
+            ? 'Mishraa v${AppConstants.versionName} is up to date! ✓'
+            : '🚀 Update v${info.versionName} ready!');
+      }
+    } catch (_) {
+      if (!silent) showToastMsg('Could not check updates.');
+    } finally {
+      checkingUpdate = false;
+      notifyListeners();
+    }
+  }
+
+  void dismissUpdateDialog() {
+    showUpdateDialog = false;
+    notifyListeners();
+  }
+
+  Future<void> downloadAndInstallUpdate() async {
+    final info = updateInfo;
+    if (info == null || updatingApk) return;
+    updatingApk = true;
+    updateProgress = 0;
+    updateStatus = 'Downloading APK...';
+    notifyListeners();
+    try {
+      final file = await updater.downloadApk(
+        url: info.apkUrl,
+        onProgress: (pct, dl, tot) {
+          updateProgress = pct;
+          updateStatus = tot > 0
+              ? '${dl.toStringAsFixed(1)} / ${tot.toStringAsFixed(1)} MB (${(pct * 100).toStringAsFixed(0)}%)'
+              : '${dl.toStringAsFixed(1)} MB...';
+          notifyListeners();
+        },
+      );
+      downloadedApk = file;
+      updatingApk = false;
+      updateStatus = 'Ready to install!';
+      notifyListeners();
+      final launched = await updater.installApk(file);
+      if (!launched) {
+        showToastMsg('Allow "Install unknown apps", then tap Install.');
+      }
+    } catch (e) {
+      updatingApk = false;
+      updateStatus = '✕ $e';
+      notifyListeners();
+    }
+  }
+
+  Future<void> retryInstall() async {
+    if (downloadedApk == null) return;
+    final launched = await updater.installApk(downloadedApk!);
+    if (!launched) showToastMsg('Enable "Install unknown apps" first.');
+  }
+
+  @override
+  void dispose() {
+    _toastTimer?.cancel();
+    _sleepTimer?.cancel();
+    _autoMixTimer?.cancel();
+    mainPlayer.dispose();
+    deckBPlayer.dispose();
+    ytService.dispose();
+    super.dispose();
+  }
+}

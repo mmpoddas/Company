@@ -29,16 +29,12 @@ jobs:
           java-version: "17"
           distribution: "temurin"
 
-      - name: Configure preinstalled Android SDK
-        run: |
-          echo "ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          yes | "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" >/dev/null
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
         with:
-          gradle-version: "8.8"
+          flutter-version: "3.50.0"
+          channel: "stable"
+          cache: true
 
       - name: Decode persistent release keystore (if configured)
         env:
@@ -52,22 +48,28 @@ jobs:
             echo "No keystore secret set; using debug signing fallback."
           fi
 
-      - name: Build Mishraa Release APK
+      - name: Install dependencies & verify
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test
+
+      - name: Build Mishraa Flutter Release APK
         env:
           MISHRAA_STORE_PASS: ${{ secrets.MISHRAA_STORE_PASS }}
           MISHRAA_KEY_ALIAS: ${{ secrets.MISHRAA_KEY_ALIAS }}
           MISHRAA_KEY_PASS: ${{ secrets.MISHRAA_KEY_PASS }}
-        run: gradle assembleRelease --no-daemon
+        run: flutter build apk --release
 
       - name: Prepare versioned APK
         id: meta
         run: |
           VER="${GITHUB_REF_NAME}"
           if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
-            VER="v$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)"
+            VER="v$(grep -oP '^version:\s*\K[^+]+' pubspec.yaml)"
           fi
           APK_NAME="mishraa-${VER}.apk"
-          cp app/build/outputs/apk/release/app-release.apk "$APK_NAME"
+          cp build/app/outputs/flutter-apk/app-release.apk "$APK_NAME"
           ls -lh "$APK_NAME"
           echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
           echo "ver=$VER" >> "$GITHUB_OUTPUT"
@@ -89,6 +91,6 @@ jobs:
             gh release upload "$TAG" "$APK" --clobber
           else
             gh release create "$TAG" "$APK" \
-              --title "Mishraa $TAG" \
-              --notes "Auto-built signed Android APK ($TAG) for com.mishraa.app. Updates inside the app automatically via GitHub Releases!"
+              --title "Mishraa $TAG (Flutter/Dart)" \
+              --notes "Mishraa $TAG built with Flutter 3.50 / Dart 3.14 + youtube_explode_dart + just_audio + Firebase Sync + In-App Auto-Updater!"
           fi
