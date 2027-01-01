@@ -1,7 +1,7 @@
 {
-  "versionCode": 20400,
-  "versionName": "2.4.0",
-  "apkUrl": "https://github.com/mmpoddas/Company/releases/download/v2.4.0/mishraa-v2.4.0.apk",
+  "versionCode": 20500,
+  "versionName": "2.5.0",
+  "apkUrl": "https://github.com/mmpoddas/Company/releases/download/v2.5.0/mishraa-v2.5.0.apk",
   "publishedAt": "2027-01-01",
-  "notes": "Mishraa v2.4.0: Fixed online streaming `(0) Source error` with LocalStreamProxy (Dart http.Client loopback + auto temp-cache fallback), persistent Google YouTube Sync & auto-login by default, native Android Media Notification (lock-screen Prev/Play-Pause/Next + live progress bar), and Liquid Glass Download Progress Bar!"
+  "notes": "Mishraa v2.5.0: Official YouTube Music SONGS ONLY (via NewPipeExtractor music_songs + WEB_REMIX + strict non-music video filter) with square album art & zero TV clips/shorts, plus HTTP 403 multi-resolver retry fix!"
 }

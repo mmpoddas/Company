@@ -154,37 +154,200 @@ class MishraaYouTubeService {
     return out;
   }
 
+  static final RegExp _videoJunkRe = RegExp(
+    r'\b(superstar singer|indian idol|sa re ga ma pa|reality show|live tv|full episode|episode \d+|news|interview|reaction|vlog|promo|trailer|teaser|shorts|#shorts|whatsapp status|status video|tiktok|dance cover|behind the scenes|making of|podcast|comedy|prank|8k video|4k video|movie scene|clip|funny)\b',
+    caseSensitive: false,
+  );
+
+  static final RegExp _officialLabelRe = RegExp(
+    r'(- topic|vevo|saregama|t-series|sony music|zee music|yrf|tips official|speed records|universal music|warner music|columbia|atlantic|m entertainment|torana|sinhala music|official audio|audio)',
+    caseSensitive: false,
+  );
+
+  int _parseDurationText(String text) {
+    final parts = text.trim().split(':').map((e) => int.tryParse(e) ?? -1).toList();
+    if (parts.any((e) => e < 0)) return 0;
+    if (parts.length == 2) return parts[0] * 60 + parts[1];
+    if (parts.length == 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+    return 0;
+  }
+
+  Future<List<MishraaTrack>> _searchViaNewPipeMusic(String query, {int limit = 20}) async {
+    try {
+      final raw = await _newPipeChannel.invokeMethod<List<dynamic>>(
+        'searchMusicSongs',
+        {'query': query, 'limit': limit},
+      );
+      if (raw == null || raw.isEmpty) return const [];
+      final out = <MishraaTrack>[];
+      for (final item in raw) {
+        if (item is! Map) continue;
+        final vid = (item['videoId'] ?? '').toString().trim();
+        if (vid.isEmpty) continue;
+        final title = (item['title'] ?? 'Untitled').toString().trim();
+        final artist = (item['artist'] ?? 'YouTube Music').toString().trim();
+        final art = (item['artworkUrl'] ?? '').toString().trim();
+        final dur = (item['durationSec'] as num?)?.toInt() ?? 0;
+        out.add(
+          MishraaTrack(
+            id: 'ytm_$vid',
+            title: title,
+            artist: artist,
+            album: 'YouTube Music',
+            genre: 'Song',
+            source: 'ytmusic',
+            streamRef: vid,
+            artworkUrl: art.isNotEmpty ? art : 'https://i.ytimg.com/vi/$vid/hqdefault.jpg',
+            durationSec: dur,
+            downloadable: true,
+          ),
+        );
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<List<MishraaTrack>> _searchViaYtMusicWebRemix(String query, {int limit = 20}) async {
+    try {
+      final resp = await http
+          .post(
+            Uri.parse('https://music.youtube.com/youtubei/v1/search?prettyPrint=false'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Origin': 'https://music.youtube.com',
+              'Referer': 'https://music.youtube.com/',
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+            },
+            body: jsonEncode({
+              'context': {
+                'client': {
+                  'clientName': 'WEB_REMIX',
+                  'clientVersion': '1.20250101.01.00',
+                  'hl': 'en',
+                  'gl': 'LK',
+                },
+              },
+              'query': query,
+              'params': 'EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D',
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+      if (resp.statusCode != 200) return const [];
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      final tabs = (data['contents']?['tabbedSearchResultsRenderer']?['tabs'] as List?) ?? const [];
+      if (tabs.isEmpty) return const [];
+      final sections = (tabs.first['tabRenderer']?['content']?['sectionListRenderer']?['contents'] as List?) ?? const [];
+      final out = <MishraaTrack>[];
+      for (final s in sections) {
+        final shelf = s['musicShelfRenderer'] as Map<String, dynamic>?;
+        if (shelf == null) continue;
+        final contents = (shelf['contents'] as List?) ?? const [];
+        for (final raw in contents) {
+          final it = raw['musicResponsiveListItemRenderer'] as Map<String, dynamic>?;
+          if (it == null) continue;
+          final vid = (it['playlistItemData']?['videoId'] ?? '').toString().trim();
+          if (vid.isEmpty) continue;
+          final cols = (it['flexColumns'] as List?) ?? const [];
+          if (cols.isEmpty) continue;
+          final titleRuns = (cols[0]['musicResponsiveListItemFlexColumnRenderer']?['text']?['runs'] as List?) ?? const [];
+          final title = titleRuns.map((r) => (r['text'] ?? '').toString()).join().trim();
+          String artist = 'YouTube Music';
+          int dur = 0;
+          if (cols.length > 1) {
+            final subRuns = (cols[1]['musicResponsiveListItemFlexColumnRenderer']?['text']?['runs'] as List?) ?? const [];
+            final subParts = subRuns
+                .map((r) => (r['text'] ?? '').toString().trim())
+                .where((t) => t.isNotEmpty && t != '•')
+                .toList();
+            if (subParts.isNotEmpty) artist = subParts.first;
+            for (final p in subParts.reversed) {
+              if (RegExp(r'^\d{1,2}:\d{2}(:\d{2})?$').hasMatch(p)) {
+                dur = _parseDurationText(p);
+                break;
+              }
+            }
+          }
+          final thumbs = (it['thumbnail']?['musicThumbnailRenderer']?['thumbnail']?['thumbnails'] as List?) ?? const [];
+          String art = thumbs.isNotEmpty ? (thumbs.last['url'] ?? '').toString() : '';
+          if (art.contains('googleusercontent.com') && art.contains('=w')) {
+            art = art.replaceAll(RegExp(r'=w\d+-h\d+[^/]*'), '=w544-h544-l90-rj');
+          }
+          out.add(
+            MishraaTrack(
+              id: 'ytm_$vid',
+              title: title.isNotEmpty ? title : 'Untitled',
+              artist: artist,
+              album: 'YouTube Music',
+              genre: 'Song',
+              source: 'ytmusic',
+              streamRef: vid,
+              artworkUrl: art.isNotEmpty ? art : 'https://i.ytimg.com/vi/$vid/hqdefault.jpg',
+              durationSec: dur,
+              downloadable: true,
+            ),
+          );
+          if (out.length >= limit) return out;
+        }
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  List<MishraaTrack> _filterAndRankSongsOnly(List<MishraaTrack> raw, {int limit = 20}) {
+    final seen = <String>{};
+    final filtered = <MishraaTrack>[];
+    for (final t in raw) {
+      if (!seen.add(t.streamRef)) continue;
+      if (t.durationSec > 0 && (t.durationSec < 60 || t.durationSec > 720)) continue;
+      final hay = '${t.title} ${t.artist}';
+      if (_videoJunkRe.hasMatch(hay)) continue;
+      filtered.add(t);
+    }
+    int score(MishraaTrack t) {
+      var s = 0;
+      final a = t.artist.toLowerCase();
+      final ti = t.title.toLowerCase();
+      if (a.endsWith('- topic')) s += 100;
+      if (_officialLabelRe.hasMatch(a)) s += 40;
+      if (ti.contains('audio') || ti.contains('lyrical') || ti.contains('song')) s += 20;
+      if (ti.contains('video') && !ti.contains('audio')) s -= 25;
+      if (ti.contains('cover') || ti.contains('remix')) s -= 5;
+      return s;
+    }
+    filtered.sort((a, b) => score(b).compareTo(score(a)));
+    return filtered.take(limit).toList();
+  }
+
   Future<List<MishraaTrack>> discoverByCategory(
     String category, {
     int limit = 18,
     String apiKey = '',
   }) async {
+    final q = _categoryQuery(category);
+    final songs = await searchSongs(q, limit: limit, apiKey: apiKey);
+    if (songs.isNotEmpty) return songs;
     final key = apiKey.trim();
-    if (key.isNotEmpty) {
+    if (key.isNotEmpty && category == 'All') {
       try {
-        if (category == 'All') {
-          final lk = await _fetchOfficialTrendingLk(key, limit: limit);
-          if (lk.isNotEmpty) return lk;
-        } else {
-          final q = _categoryQuery(category);
-          final res = await _searchOfficialApi(q, key, limit: limit);
-          if (res.isNotEmpty) return res;
-        }
-      } catch (_) {
-        // Fallback seamlessly to youtube_explode_dart on quota/network error
-      }
+        final lk = await _fetchOfficialTrendingLk(key, limit: limit);
+        if (lk.isNotEmpty) return _filterAndRankSongsOnly(lk, limit: limit);
+      } catch (_) {}
     }
-    return searchSongs(_categoryQuery(category), limit: limit);
+    return const [];
   }
 
   String _categoryQuery(String category) => switch (category) {
-        'Sinhala' => 'new sinhala songs 2026 trending',
+        'Sinhala' => 'new sinhala songs 2026',
         'Hindi' => 'latest hindi bollywood songs 2026',
         'Tamil' => 'new tamil hit songs 2026',
-        'English' => 'new english pop hits 2026',
-        'Rap/EDM' => 'trending rap edm bass songs 2026',
-        'Acoustic' => 'sinhala unplugged acoustic songs',
-        _ => 'trending songs sri lanka 2026',
+        'English' => 'new english pop songs 2026',
+        'Rap/EDM' => 'trending rap edm songs 2026',
+        'Acoustic' => 'sinhala acoustic unplugged songs',
+        _ => 'top songs sri lanka 2026',
       };
 
   Future<List<MishraaTrack>> searchSongs(
@@ -194,26 +357,38 @@ class MishraaYouTubeService {
   }) async {
     final clean = query.trim();
     if (clean.isEmpty) return const [];
+
+    // 1. Native Android NewPipeExtractor YouTube Music "music_songs" filter (Official studio songs ONLY!)
+    final npSongs = await _searchViaNewPipeMusic(clean, limit: limit);
+    if (npSongs.isNotEmpty) return npSongs;
+
+    // 2. Direct YouTube Music WEB_REMIX "Songs" filter (square album art, zero videos!)
+    final ytmSongs = await _searchViaYtMusicWebRemix(clean, limit: limit);
+    if (ytmSongs.isNotEmpty) return ytmSongs;
+
+    // 3. Official-Audio filtered fallback (strictly excludes TV clips, news, shorts, vlogs, fan junk)
     final key = apiKey.trim();
     if (key.isNotEmpty) {
       try {
-        final official = await _searchOfficialApi(clean, key, limit: limit);
-        if (official.isNotEmpty) return official;
+        final official = await _searchOfficialApi('$clean official audio', key, limit: limit + 8);
+        final ranked = _filterAndRankSongsOnly(official, limit: limit);
+        if (ranked.isNotEmpty) return ranked;
       } catch (_) {
-        // Automatic fallback to youtube_explode_dart
+        // Fall through to youtube_explode_dart
       }
     }
-    final results = await _yt.search.search(clean);
-    final tracks = <MishraaTrack>[];
+
+    final results = await _yt.search.search('$clean official audio topic');
+    final rawTracks = <MishraaTrack>[];
     for (final v in results) {
       final vid = v.id.value;
-      tracks.add(
+      rawTracks.add(
         MishraaTrack(
           id: 'ytm_$vid',
           title: v.title,
           artist: v.author,
-          album: 'YouTube Audio',
-          genre: 'YouTube',
+          album: 'YouTube Music',
+          genre: 'Song',
           source: 'ytmusic',
           streamRef: vid,
           artworkUrl: v.thumbnails.highResUrl,
@@ -221,9 +396,9 @@ class MishraaYouTubeService {
           downloadable: true,
         ),
       );
-      if (tracks.length >= limit) break;
+      if (rawTracks.length >= limit + 15) break;
     }
-    return tracks;
+    return _filterAndRankSongsOnly(rawTracks, limit: limit);
   }
 
   final Map<String, ({ResolvedAudioStream stream, DateTime expiresAt})> _streamCache = {};
@@ -441,6 +616,51 @@ class MishraaYouTubeService {
     }
   }
 
+  Future<List<ResolvedAudioStream>> _resolveAllCandidates(String videoId) async {
+    final out = <ResolvedAudioStream>[];
+    final np = await _resolveViaNewPipe(videoId);
+    if (np != null && !np.isHls) out.add(np);
+    final direct = await _resolveViaInnerTube(videoId);
+    if (direct != null && !direct.isHls) out.add(direct);
+    final ytClientsToTry = [
+      YoutubeApiClient.androidSdkless,
+      YoutubeApiClient.ios,
+      YoutubeApiClient.androidVr,
+    ];
+    for (final client in ytClientsToTry) {
+      try {
+        final manifest = await _yt.videos.streamsClient.getManifest(
+          videoId,
+          ytClients: [client],
+          requireWatchPage: false,
+        );
+        final valid = manifest.audioOnly
+            .where((s) => isValidStreamUri(s.url.toString()))
+            .toList();
+        if (valid.isEmpty) continue;
+        final m4a = valid.where((s) => s.codec.mimeType.contains('mp4')).toList();
+        final sorted = (m4a.isNotEmpty ? m4a : valid)
+          ..sort((a, b) => b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond));
+        final chosen = sorted.first;
+        final ua = client.payload['context']?['client']?['userAgent']?.toString();
+        final headers = ua != null && ua.isNotEmpty ? {'User-Agent': ua} : const <String, String>{};
+        final urlStr = chosen.url.toString();
+        if (await _probeStream(urlStr, headers)) {
+          out.add(
+            ResolvedAudioStream(
+              url: urlStr,
+              headers: headers,
+              totalBytes: chosen.size.totalBytes,
+              mimeType: chosen.codec.mimeType,
+            ),
+          );
+          break;
+        }
+      } catch (_) {}
+    }
+    return out;
+  }
+
   Future<ResolvedAudioStream> resolveAudioStream(String videoId, {bool bypassCache = false}) async {
     if (!bypassCache) {
       final cached = _streamCache[videoId];
@@ -449,7 +669,7 @@ class MishraaYouTubeService {
       }
     }
 
-    // 1. Native Android NewPipeExtractor v0.27.1 (built-in Rhino JS signature & n-param solver)
+    // 1. Native Android NewPipeExtractor v0.27.1 (only returns Range-probed 200/206 streams)
     final np = await _resolveViaNewPipe(videoId);
     if (np != null) {
       _streamCache[videoId] = (
@@ -498,6 +718,7 @@ class MishraaYouTubeService {
             url: urlStr,
             headers: headers,
             totalBytes: chosen.size.totalBytes,
+            mimeType: chosen.codec.mimeType,
           );
           _streamCache[videoId] = (
             stream: resolved,
@@ -511,7 +732,7 @@ class MishraaYouTubeService {
     }
 
     throw Exception(
-      'YouTube මෙම track එකට direct audio block කළා (403/Restricted). වෙන Lyric/Audio version එකක් try කරන්න.',
+      'YouTube මෙම song එකට direct audio block කළා (403). වෙන Official Song version එකක් try කරන්න.',
     );
   }
 
@@ -525,41 +746,61 @@ class MishraaYouTubeService {
     required File destination,
     required void Function(double progress) onProgress,
   }) async {
-    final resolved = await resolveAudioStream(videoId, bypassCache: true);
-    if (resolved.isHls) {
-      throw Exception('මෙම track එක HLS stream එකක් නිසා offline download කළ නොහැක. වෙන Audio/Lyric version එකක් try කරන්න.');
+    final candidates = await _resolveAllCandidates(videoId);
+    if (candidates.isEmpty) {
+      throw Exception('මෙම song එකට playable audio stream එකක් හමුවුණේ නැහැ (403/Restricted).');
     }
-    final totalBytes = resolved.totalBytes;
 
-    final tmp = File('${destination.path}.part');
-    if (await tmp.exists()) await tmp.delete();
-    final client = http.Client();
-    final sink = tmp.openWrite();
-    var received = 0;
-    try {
-      final req = http.Request('GET', Uri.parse(resolved.url));
-      req.headers.addAll(resolved.headers);
-      final resp = await client.send(req).timeout(const Duration(seconds: 20));
-      if (resp.statusCode != 200 && resp.statusCode != 206) {
-        throw Exception('Audio download rejected (HTTP ${resp.statusCode}).');
-      }
-      final effectiveTotal = totalBytes > 0 ? totalBytes : (resp.contentLength ?? 0);
-      await for (final chunk in resp.stream) {
-        sink.add(chunk);
-        received += chunk.length;
-        if (effectiveTotal > 0) {
-          onProgress((received / effectiveTotal).clamp(0.0, 1.0));
+    Exception? lastError;
+    for (final resolved in candidates) {
+      final totalBytes = resolved.totalBytes;
+      final tmp = File('${destination.path}.part');
+      if (await tmp.exists()) await tmp.delete();
+      final client = http.Client();
+      final sink = tmp.openWrite();
+      var received = 0;
+      try {
+        final req = http.Request('GET', Uri.parse(resolved.url));
+        req.headers.addAll(resolved.headers);
+        req.headers['Range'] = 'bytes=0-';
+        final resp = await client.send(req).timeout(const Duration(seconds: 20));
+        if (resp.statusCode != 200 && resp.statusCode != 206) {
+          lastError = Exception('Audio download rejected (HTTP ${resp.statusCode}).');
+          continue;
         }
+        final effectiveTotal = totalBytes > 0 ? totalBytes : (resp.contentLength ?? 0);
+        await for (final chunk in resp.stream) {
+          sink.add(chunk);
+          received += chunk.length;
+          if (effectiveTotal > 0) {
+            onProgress((received / effectiveTotal).clamp(0.0, 1.0));
+          }
+        }
+        await sink.flush();
+        await sink.close();
+        client.close();
+        if (received < 10000) {
+          lastError = Exception('Incomplete audio stream received.');
+          continue;
+        }
+        if (await destination.exists()) await destination.delete();
+        await tmp.rename(destination.path);
+        _streamCache[videoId] = (
+          stream: resolved,
+          expiresAt: DateTime.now().add(const Duration(minutes: 40)),
+        );
+        onProgress(1.0);
+        return destination;
+      } catch (e) {
+        lastError = Exception(e.toString().replaceFirst('Exception: ', ''));
+        try {
+          await sink.close();
+        } catch (_) {}
+        client.close();
       }
-      await sink.flush();
-    } finally {
-      await sink.close();
-      client.close();
     }
-    if (await destination.exists()) await destination.delete();
-    await tmp.rename(destination.path);
-    onProgress(1.0);
-    return destination;
+
+    throw lastError ?? Exception('Audio download failed (HTTP 403).');
   }
 
   Future<String> fetchLyrics(String title, String artist) async {

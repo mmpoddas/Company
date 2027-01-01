@@ -16,6 +16,7 @@ import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.localization.Localization
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.io.IOException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -24,6 +25,7 @@ object NewPipeBridge {
     const val CHANNEL = "com.mishraa.app/newpipe"
     private const val USER_AGENT =
         "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+    private val VIDEO_ID_REGEX = Regex("""(?:v=|youtu\.be/|/shorts/)([A-Za-z0-9_-]{11})""")
 
     private val executor = Executors.newCachedThreadPool()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -50,6 +52,54 @@ object NewPipeBridge {
 
     fun handle(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "searchMusicSongs" -> {
+                val query = call.argument<String>("query")?.trim().orEmpty()
+                val limit = (call.argument<Number>("limit")?.toInt() ?: 20).coerceIn(1, 35)
+                if (query.isEmpty()) {
+                    result.success(emptyList<Map<String, Any>>())
+                    return
+                }
+                executor.execute {
+                    try {
+                        ensureInit()
+                        val extractor = ServiceList.YouTube.getSearchExtractor(
+                            query,
+                            listOf("music_songs"),
+                            null,
+                        )
+                        extractor.fetchPage()
+                        val items = extractor.initialPage.items
+                            .filterIsInstance<StreamInfoItem>()
+                        val out = ArrayList<Map<String, Any>>()
+                        for (item in items) {
+                            val m = VIDEO_ID_REGEX.find(item.url.orEmpty())
+                            val vid = m?.groupValues?.getOrNull(1).orEmpty()
+                            if (vid.isEmpty()) continue
+                            val rawThumb = item.thumbnails.lastOrNull()?.url.orEmpty()
+                            val art = if (rawThumb.contains("googleusercontent.com") && rawThumb.contains("=w")) {
+                                rawThumb.replace(Regex("=w\\d+-h\\d+[^/]*"), "=w544-h544-l90-rj")
+                            } else {
+                                rawThumb
+                            }
+                            out.add(
+                                hashMapOf<String, Any>(
+                                    "videoId" to vid,
+                                    "title" to item.name.orEmpty(),
+                                    "artist" to item.uploaderName.orEmpty(),
+                                    "artworkUrl" to art,
+                                    "durationSec" to item.duration.toInt().coerceAtLeast(0),
+                                ),
+                            )
+                            if (out.size >= limit) break
+                        }
+                        mainHandler.post { result.success(out) }
+                    } catch (e: Exception) {
+                        mainHandler.post {
+                            result.error("SEARCH_ERROR", e.message ?: e.javaClass.simpleName, null)
+                        }
+                    }
+                }
+            }
             "getAudioStream" -> {
                 val videoId = call.argument<String>("videoId")?.trim().orEmpty()
                 if (videoId.isEmpty()) {
@@ -78,9 +128,7 @@ object NewPipeBridge {
                         )
 
                         val streamHeaders = hashMapOf("User-Agent" to USER_AGENT)
-                        var fallbackChosen: org.schabi.newpipe.extractor.stream.AudioStream? = null
-                        for (candidate in sorted.take(4)) {
-                            if (fallbackChosen == null) fallbackChosen = candidate
+                        for (candidate in sorted.take(6)) {
                             if (candidate.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP) {
                                 if (probeStream(candidate.content, streamHeaders)) {
                                     val payload = hashMapOf<String, Any>(
@@ -98,7 +146,7 @@ object NewPipeBridge {
                         }
 
                         val hlsUrl = info.hlsUrl.orEmpty()
-                        if (hlsUrl.startsWith("http")) {
+                        if (hlsUrl.startsWith("http") && probeStream(hlsUrl, streamHeaders)) {
                             val payload = hashMapOf<String, Any>(
                                 "url" to hlsUrl,
                                 "headers" to streamHeaders,
@@ -111,21 +159,8 @@ object NewPipeBridge {
                             return@execute
                         }
 
-                        if (fallbackChosen != null) {
-                            val payload = hashMapOf<String, Any>(
-                                "url" to fallbackChosen.content,
-                                "headers" to streamHeaders,
-                                "mimeType" to (fallbackChosen.format?.mimeType ?: "audio/mp4"),
-                                "bitrate" to fallbackChosen.averageBitrate,
-                                "isHls" to (fallbackChosen.deliveryMethod == DeliveryMethod.HLS),
-                                "durationSec" to info.duration.toInt(),
-                            )
-                            mainHandler.post { result.success(payload) }
-                            return@execute
-                        }
-
                         mainHandler.post {
-                            result.error("NO_AUDIO", "No native audio stream found for $videoId", null)
+                            result.error("NO_PLAYABLE_AUDIO", "All NewPipe audio streams returned 403/unavailable for $videoId", null)
                         }
                     } catch (e: Exception) {
                         mainHandler.post {
