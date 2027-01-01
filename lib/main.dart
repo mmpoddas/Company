@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 
 import 'controller.dart';
 import 'models.dart';
-import 'widgets/official_player_widget.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -251,49 +250,6 @@ class _MishraaShell extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (c.officialEmbedActive && c.currentTrack?.source == 'ytmusic')
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-                          child: _GlassBox(
-                            radius: 20,
-                            blur: 24,
-                            fillAlpha: 0.22,
-                            borderAlpha: 0.3,
-                            tintColor: const Color(0xFF0E101E),
-                            padding: const EdgeInsets.all(6),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(8, 2, 4, 6),
-                                  child: Row(
-                                    children: [
-                                      const Icon(Icons.play_circle_filled_rounded, color: Color(0xFFFF2E63), size: 16),
-                                      const SizedBox(width: 6),
-                                      const Expanded(
-                                        child: Text(
-                                          'Official YouTube Player • Full Song',
-                                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
-                                        ),
-                                      ),
-                                      GestureDetector(
-                                        onTap: c.toggleOfficialPlayer,
-                                        child: const Padding(
-                                          padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                          child: Text('Native', style: TextStyle(fontSize: 11, color: Color(0xFF7DD3FC), fontWeight: FontWeight.w700)),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                OfficialYouTubeEmbed(
-                                  videoId: c.currentTrack!.streamRef,
-                                  height: 158,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
                       if (c.currentTrack != null) _MiniPlayer(c: c),
                       _BottomNav(c: c),
                     ],
@@ -441,20 +397,12 @@ class _TrackRow extends StatelessWidget {
                           borderRadius: BorderRadius.circular(5),
                         ),
                         child: Text(
-                          dl
-                              ? 'OFFLINE'
-                              : track.source == 'audius'
-                                  ? 'MP3'
-                                  : (track.durationSec > 0 ? _fmt(Duration(seconds: track.durationSec)) : 'AUDIO'),
+                          dl ? 'OFFLINE' : (track.durationSec > 0 ? _fmt(Duration(seconds: track.durationSec)) : 'AUDIO'),
                           style: TextStyle(
                             fontSize: 9,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.4,
-                            color: dl
-                                ? const Color(0xFF4ADE80)
-                                : track.source == 'audius'
-                                    ? const Color(0xFF38BDF8)
-                                    : _textMuted,
+                            color: dl ? const Color(0xFF4ADE80) : _textMuted,
                           ),
                         ),
                       ),
@@ -937,7 +885,7 @@ class _HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cats = ['All', 'Audius MP3', 'Sinhala', 'Hindi', 'Tamil', 'English', 'Rap/EDM', 'Acoustic'];
+    final cats = ['All', 'Sinhala', 'Hindi', 'Tamil', 'English', 'Rap/EDM', 'Acoustic'];
     final hero = c.currentTrack ?? (c.discoverTracks.isNotEmpty ? c.discoverTracks.first : null);
     final isHeroCurrent = hero != null && c.currentTrack?.id == hero.id;
     final picks = c.discoverTracks.take(10).toList();
@@ -1455,32 +1403,6 @@ class _SearchScreenState extends State<_SearchScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            ('all', 'All Sources'),
-            ('audius', 'Audius MP3'),
-            ('yt', 'YouTube'),
-          ].map((e) {
-            final sel = c.searchSource == e.$1;
-            return Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: GestureDetector(
-                onTap: () => c.setSearchSource(e.$1),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6.5),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(99),
-                    gradient: sel ? c.theme.gradient : null,
-                    color: sel ? null : Colors.white.withValues(alpha: 0.08),
-                    border: Border.all(color: Colors.white.withValues(alpha: sel ? 0.35 : 0.14)),
-                  ),
-                  child: Text(e.$2, style: TextStyle(color: sel ? Colors.white : Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w700)),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
         const SizedBox(height: 16),
         if (c.searchResults.isEmpty && !c.searching)
           GridView.count(
@@ -1955,7 +1877,9 @@ class _ProfileScreenState extends State<_ProfileScreen> {
               const SizedBox(height: 4),
               const Text('Installed: v${AppConstants.versionName} (Build ${AppConstants.versionCode}) • Liquid Glass', style: TextStyle(color: _textMuted, fontSize: 12)),
               Text(
-                hasKey ? 'Discovery: Official YouTube Data API v3 + explode fallback' : 'Audio: Multi-client InnerTube + youtube_explode_dart',
+                hasKey
+                    ? 'Discovery: YouTube Data API v3 • Audio: NewPipeExtractor v0.27.1 (Native)'
+                    : 'Audio engine: NewPipeExtractor v0.27.1 + just_audio (Native)',
                 style: const TextStyle(color: _textMuted, fontSize: 11),
               ),
               const SizedBox(height: 10),
@@ -2277,39 +2201,6 @@ class _NowPlayingSheet extends StatelessWidget {
                       ),
                       child: _Artwork(track: t, size: artSize, radius: 28),
                     ),
-                    if (t.source == 'ytmusic') ...[
-                      const SizedBox(height: 12),
-                      GestureDetector(
-                        onTap: () {
-                          final turningOn = !c.officialEmbedActive;
-                          c.toggleOfficialPlayer();
-                          if (turningOn) Navigator.pop(context);
-                        },
-                        child: _GlassBox(
-                          radius: 99,
-                          blur: 14,
-                          fillAlpha: c.officialEmbedActive ? 0.24 : 0.1,
-                          borderAlpha: 0.22,
-                          tintColor: c.officialEmbedActive ? c.theme.primary : Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                c.officialEmbedActive ? Icons.headphones_rounded : Icons.play_circle_outline_rounded,
-                                color: Colors.white,
-                                size: 15,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                c.officialEmbedActive ? 'Switch to Native Audio' : 'Official Player (No 403)',
-                                style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
                     const Spacer(),
                     // Title, artist, Like & Options glass circles
                     Row(

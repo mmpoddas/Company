@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
@@ -11,18 +12,22 @@ class ResolvedAudioStream {
     required this.url,
     required this.headers,
     required this.totalBytes,
+    this.isHls = false,
+    this.durationSec = 0,
   });
 
   final String url;
   final Map<String, String> headers;
   final int totalBytes;
+  final bool isHls;
+  final int durationSec;
 }
 
-/// Hybrid Music Engine:
-/// - Uses Official YouTube Data API v3 when the user provides their own phone-local API key
-///   (fast search + 1-unit Sri Lanka Trending Music chart).
-/// - Automatically falls back to youtube_explode_dart when no key is set or quota is exhausted.
-/// - Uses hardened multi-client audio-only stream resolution with Range 200/206 verification.
+/// Pure Native YouTube Music Engine:
+/// - Priority #1: Native Android NewPipeExtractor v0.27.1 (built-in Rhino JS signature & n-param solver)
+/// - Priority #2: Direct InnerTube audio-only resolver with Range 200/206 verification
+/// - Priority #3: Safe youtube_explode_dart fallback (never ciphered TV client)
+/// - Discovery: Official YouTube Data API v3 when local key is set, else youtube_explode_dart.
 class MishraaYouTubeService {
   final YoutubeExplode _yt = YoutubeExplode();
 
@@ -400,6 +405,38 @@ class MishraaYouTubeService {
     return null;
   }
 
+  static const MethodChannel _newPipeChannel = MethodChannel('com.mishraa.app/newpipe');
+
+  Future<ResolvedAudioStream?> _resolveViaNewPipe(String videoId) async {
+    try {
+      final raw = await _newPipeChannel.invokeMethod<Map<dynamic, dynamic>>(
+        'getAudioStream',
+        {'videoId': videoId},
+      );
+      if (raw == null) return null;
+      final url = (raw['url'] ?? '').toString();
+      if (!isValidStreamUri(url)) return null;
+      final rawHeaders = raw['headers'];
+      final headers = <String, String>{};
+      if (rawHeaders is Map) {
+        rawHeaders.forEach((k, v) {
+          if (k != null && v != null) headers[k.toString()] = v.toString();
+        });
+      }
+      final isHls = raw['isHls'] == true;
+      final durationSec = (raw['durationSec'] as num?)?.toInt() ?? 0;
+      return ResolvedAudioStream(
+        url: url,
+        headers: headers,
+        totalBytes: 0,
+        isHls: isHls,
+        durationSec: durationSec,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<ResolvedAudioStream> resolveAudioStream(String videoId, {bool bypassCache = false}) async {
     if (!bypassCache) {
       final cached = _streamCache[videoId];
@@ -408,7 +445,17 @@ class MishraaYouTubeService {
       }
     }
 
-    // 1. Direct InnerTube audio-only extraction (avoids youtube_explode_dart 3.1.0 HEAD bug on 4K video & empty TV URI)
+    // 1. Native Android NewPipeExtractor v0.27.1 (built-in Rhino JS signature & n-param solver)
+    final np = await _resolveViaNewPipe(videoId);
+    if (np != null) {
+      _streamCache[videoId] = (
+        stream: np,
+        expiresAt: DateTime.now().add(const Duration(minutes: 40)),
+      );
+      return np;
+    }
+
+    // 2. Direct InnerTube audio-only extraction (avoids youtube_explode_dart 3.1.0 HEAD bug on 4K video & empty TV URI)
     final direct = await _resolveViaInnerTube(videoId);
     if (direct != null) {
       _streamCache[videoId] = (
@@ -418,7 +465,7 @@ class MishraaYouTubeService {
       return direct;
     }
 
-    // 2. Safe youtube_explode_dart fallback (never uses ciphered TV client)
+    // 3. Safe youtube_explode_dart fallback (never uses ciphered TV client)
     final ytClientsToTry = [
       YoutubeApiClient.androidSdkless,
       YoutubeApiClient.ios,
@@ -475,6 +522,9 @@ class MishraaYouTubeService {
     required void Function(double progress) onProgress,
   }) async {
     final resolved = await resolveAudioStream(videoId, bypassCache: true);
+    if (resolved.isHls) {
+      throw Exception('මෙම track එක HLS stream එකක් නිසා offline download කළ නොහැක. වෙන Audio/Lyric version එකක් try කරන්න.');
+    }
     final totalBytes = resolved.totalBytes;
 
     final tmp = File('${destination.path}.part');

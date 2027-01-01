@@ -1,7 +1,7 @@
 {
-  "versionCode": 20201,
-  "versionName": "2.2.1",
-  "apkUrl": "https://github.com/mmpoddas/Company/releases/download/v2.2.1/mishraa-v2.2.1.apk",
+  "versionCode": 20300,
+  "versionName": "2.3.0",
+  "apkUrl": "https://github.com/mmpoddas/Company/releases/download/v2.3.0/mishraa-v2.3.0.apk",
   "publishedAt": "2027-01-01",
-  "notes": "Mishraa v2.2.1: Google Sign-In YouTube Sync is LIVE! Configured ms-dev-os-2026 Web OAuth serverClientId for Android google_sign_in v7 so users can connect their Google account & sync YouTube Music playlists and liked videos right inside Mishraa!"
+  "notes": "Mishraa v2.3.0 (100% Native Spotify-Style YouTube Audio!): Replaced video embed box with native Android NewPipeExtractor v0.27.1 + Rhino JS deciphering engine! Plays YouTube songs purely natively inside the Liquid Glass Mini-Player & Now Playing sheet (no video embed, YouTube-only catalog), plus Google Sign-In YouTube Sync, Offline M4A Vault & Mix Lab!"
 }

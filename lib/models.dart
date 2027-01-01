@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 class AppConstants {
   static const String appName = 'Mishraa';
   static const String packageName = 'com.mishraa.app';
-  static const String versionName = '2.2.1';
-  static const int versionCode = 20201;
+  static const String versionName = '2.3.0';
+  static const int versionCode = 20300;
 
   // Public Firebase Web App client config for ms-dev-os-2026 (NOT a secret — enforced by firestore.rules)
   static const String firebaseProjectId = 'ms-dev-os-2026';

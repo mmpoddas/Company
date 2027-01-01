@@ -397,22 +397,13 @@ class MishraaController extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ---- Discovery & Search ----
+  // ---- Discovery & Search (YouTube Only) ----
   Future<void> refreshDiscover(String category) async {
     selectedCategory = category;
     loadingHome = true;
     notifyListeners();
     try {
-      final List<MishraaTrack> items;
-      if (category == 'Audius MP3') {
-        items = await audius.fetchTrending(limit: 20);
-        audiusTracks = items;
-      } else {
-        items = await ytService.discoverByCategory(category, limit: 18, apiKey: customApiKey);
-        if (audiusTracks.isEmpty) {
-          unawaited(_prefetchAudius());
-        }
-      }
+      final items = await ytService.discoverByCategory(category, limit: 20, apiKey: customApiKey);
       for (final t in items) {
         _known[t.id] = t;
       }
@@ -420,41 +411,16 @@ class MishraaController extends ChangeNotifier {
       deckATrack ??= items.isNotEmpty ? items.first : null;
       deckBTrack ??= items.length > 1 ? items[1] : null;
     } catch (e) {
-      // If YouTube discovery fails, fall back cleanly to Audius HD MP3
-      try {
-        final fallback = await audius.fetchTrending(limit: 18);
-        for (final t in fallback) {
-          _known[t.id] = t;
-        }
-        audiusTracks = fallback;
-        discoverTracks = fallback;
-        showToastMsg('Loaded Audius HD MP3 (free, zero 403)');
-      } catch (_) {
-        showToastMsg('⚠ Load error: ${e.toString().replaceFirst('Exception: ', '')}');
-      }
+      showToastMsg('⚠ Load error: ${e.toString().replaceFirst('Exception: ', '')}');
     } finally {
       loadingHome = false;
       notifyListeners();
     }
   }
 
-  Future<void> _prefetchAudius() async {
-    try {
-      final items = await audius.fetchTrending(limit: 12);
-      for (final t in items) {
-        _known[t.id] = t;
-      }
-      audiusTracks = items;
-      notifyListeners();
-    } catch (_) {}
-  }
-
   void setSearchSource(String source) {
-    searchSource = source;
+    searchSource = 'yt';
     notifyListeners();
-    if (searchQuery.trim().isNotEmpty) {
-      unawaited(runSearch(searchQuery));
-    }
   }
 
   Future<void> runSearch(String query) async {
@@ -464,18 +430,7 @@ class MishraaController extends ChangeNotifier {
     searching = true;
     notifyListeners();
     try {
-      List<MishraaTrack> items = [];
-      if (searchSource == 'audius') {
-        items = await audius.searchTracks(q, limit: 20);
-      } else if (searchSource == 'yt') {
-        items = await ytService.searchSongs(q, limit: 20, apiKey: customApiKey);
-      } else {
-        final results = await Future.wait<List<MishraaTrack>>([
-          ytService.searchSongs(q, limit: 14, apiKey: customApiKey).catchError((_) => <MishraaTrack>[]),
-          audius.searchTracks(q, limit: 8).catchError((_) => <MishraaTrack>[]),
-        ]);
-        items = [...results[0], ...results[1]];
-      }
+      final items = await ytService.searchSongs(q, limit: 22, apiKey: customApiKey);
       for (final t in items) {
         _known[t.id] = t;
       }
@@ -488,7 +443,7 @@ class MishraaController extends ChangeNotifier {
     }
   }
 
-  // ---- Audio Playback (Hybrid: Native Audio + Official YouTube Fallback) ----
+  // ---- Audio Playback (100% Native Spotify-Style Audio via NewPipeExtractor v0.27.1) ----
   Future<void> playTrack(MishraaTrack track, {List<MishraaTrack>? newQueue}) async {
     _known[track.id] = track;
     if (newQueue != null && newQueue.isNotEmpty) queue = List.of(newQueue);
@@ -511,11 +466,11 @@ class MishraaController extends ChangeNotifier {
         await mainPlayer.setFilePath(offline.path);
       } else if (track.source == 'local') {
         await mainPlayer.setFilePath(track.streamRef);
-      } else if (track.source == 'audius') {
-        final url = audius.streamUrlFor(track.streamRef);
-        await mainPlayer.setAudioSource(AudioSource.uri(Uri.parse(url)));
       } else {
         final stream = await ytService.resolveAudioStream(track.streamRef);
+        if (track.durationSec <= 0 && stream.durationSec > 0) {
+          duration = Duration(seconds: stream.durationSec);
+        }
         await mainPlayer.setAudioSource(
           AudioSource.uri(Uri.parse(stream.url), headers: stream.headers),
         );
@@ -526,31 +481,16 @@ class MishraaController extends ChangeNotifier {
     } catch (e) {
       buffering = false;
       isPlaying = false;
-      if (track.source == 'ytmusic' && track.streamRef.isNotEmpty) {
-        // Automatic guaranteed playback via Official YouTube Player!
-        await mainPlayer.stop();
-        officialEmbedActive = true;
-        showToastMsg('▶ Playing via Official YouTube Player');
-      } else {
-        final msg = e.toString().replaceFirst('Exception: ', '');
-        showToastMsg('⚠ $msg');
-      }
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      showToastMsg('⚠ $msg');
       notifyListeners();
     }
   }
 
   Future<void> toggleOfficialPlayer() async {
     final t = currentTrack;
-    if (t == null || t.source != 'ytmusic') return;
-    if (officialEmbedActive) {
-      officialEmbedActive = false;
-      notifyListeners();
-      await playTrack(t);
-    } else {
-      await mainPlayer.pause();
-      officialEmbedActive = true;
-      notifyListeners();
-    }
+    if (t == null) return;
+    await playTrack(t);
   }
 
   Future<void> togglePlayPause() async {

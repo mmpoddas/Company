@@ -48,5 +48,10 @@ class MainActivity : FlutterActivity() {
                     result.notImplemented()
                 }
             }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, NewPipeBridge.CHANNEL)
+            .setMethodCallHandler { call, result ->
+                NewPipeBridge.handle(call, result)
+            }
     }
 }
