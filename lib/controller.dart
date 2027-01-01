@@ -65,6 +65,7 @@ class MishraaController extends ChangeNotifier {
   bool shuffle = false;
   RepeatOption repeatMode = RepeatOption.off;
   double speed = 1.0;
+  double volume = 1.0;
   int sleepMinutesLeft = 0;
   Timer? _sleepTimer;
   String lyricsText = '';
@@ -597,13 +598,19 @@ class MishraaController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setVolume(double v) {
+    volume = v.clamp(0.0, 1.0);
+    _applyVolumes();
+    notifyListeners();
+  }
+
   void _applyVolumes() {
     if (selectedTab == 2) {
       final angle = crossfader * math.pi / 2.0;
-      mainPlayer.setVolume(math.cos(angle).clamp(0.0, 1.0));
-      deckBPlayer.setVolume(math.sin(angle).clamp(0.0, 1.0));
+      mainPlayer.setVolume((math.cos(angle) * volume).clamp(0.0, 1.0));
+      deckBPlayer.setVolume((math.sin(angle) * volume).clamp(0.0, 1.0));
     } else {
-      mainPlayer.setVolume(1.0);
+      mainPlayer.setVolume(volume);
       deckBPlayer.setVolume(0.0);
     }
   }
