@@ -78,9 +78,12 @@ class MishraaController extends ChangeNotifier {
   bool autoMixRunning = false;
   Timer? _autoMixTimer;
 
-  // Optional custom API settings (stored ONLY locally on device)
+  // Optional YouTube Data API v3 key (stored ONLY locally on device)
   String customApiBaseUrl = '';
   String customApiKey = '';
+  String customApiStatus = '';
+  bool customApiOk = false;
+  bool testingApi = false;
 
   // GitHub Auto-Updater
   UpdateInfo? updateInfo;
@@ -150,6 +153,10 @@ class MishraaController extends ChangeNotifier {
     playlists = _loadPlaylists('playlists');
     customApiBaseUrl = _prefs.getString('custom_api_base') ?? '';
     customApiKey = _prefs.getString('custom_api_key') ?? '';
+    if (customApiKey.trim().isNotEmpty) {
+      customApiOk = true;
+      customApiStatus = '✓ Saved on device — Official YouTube Data API v3 enabled.';
+    }
     for (final t in [...likedTracks, ...recentTracks]) {
       _known[t.id] = t;
     }
@@ -379,7 +386,7 @@ class MishraaController extends ChangeNotifier {
     loadingHome = true;
     notifyListeners();
     try {
-      final items = await ytService.discoverByCategory(category, limit: 18);
+      final items = await ytService.discoverByCategory(category, limit: 18, apiKey: customApiKey);
       for (final t in items) {
         _known[t.id] = t;
       }
@@ -401,7 +408,7 @@ class MishraaController extends ChangeNotifier {
     searching = true;
     notifyListeners();
     try {
-      final items = await ytService.searchSongs(q, limit: 20);
+      final items = await ytService.searchSongs(q, limit: 20, apiKey: customApiKey);
       for (final t in items) {
         _known[t.id] = t;
       }
@@ -726,13 +733,46 @@ class MishraaController extends ChangeNotifier {
   List<MishraaTrack> tracksForIds(List<String> ids) =>
       ids.map((id) => _known[id]).whereType<MishraaTrack>().toList();
 
-  void saveCustomApi(String base, String key) {
-    customApiBaseUrl = base.trim();
-    customApiKey = key.trim();
-    _prefs.setString('custom_api_base', customApiBaseUrl);
-    _prefs.setString('custom_api_key', customApiKey);
-    showToastMsg('Saved locally on device ✓');
+  void saveYouTubeApiKey(String key) {
+    final trimmed = key.trim();
+    customApiKey = trimmed;
+    if (trimmed.isEmpty) {
+      _prefs.remove('custom_api_key');
+      customApiOk = false;
+      customApiStatus = 'Cleared — using youtube_explode_dart fallback.';
+      showToastMsg('API Key cleared');
+    } else {
+      _prefs.setString('custom_api_key', trimmed);
+      customApiOk = true;
+      customApiStatus = '✓ Saved locally on device (never uploaded to GitHub).';
+      showToastMsg('YouTube API Key saved locally ✓');
+    }
     notifyListeners();
+    unawaited(refreshDiscover(selectedCategory));
+  }
+
+  Future<void> testYouTubeApiKey(String key) async {
+    if (testingApi) return;
+    testingApi = true;
+    customApiOk = false;
+    customApiStatus = 'Testing YouTube Data API v3...';
+    notifyListeners();
+    final res = await ytService.testApiKey(key);
+    testingApi = false;
+    customApiOk = res.ok;
+    customApiStatus = res.message;
+    notifyListeners();
+    showToastMsg(res.ok ? 'YouTube Data API v3 connected! ✓' : 'Key test failed');
+  }
+
+  void clearYouTubeApiKey() {
+    customApiKey = '';
+    _prefs.remove('custom_api_key');
+    customApiOk = false;
+    customApiStatus = 'Cleared — using youtube_explode_dart fallback.';
+    showToastMsg('API Key cleared');
+    notifyListeners();
+    unawaited(refreshDiscover(selectedCategory));
   }
 
   // ---- GitHub Auto-Updater ----

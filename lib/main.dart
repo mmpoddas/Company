@@ -897,14 +897,33 @@ class _LibraryScreenState extends State<_LibraryScreen> {
 // =========================================================================
 // PROFILE SCREEN
 // =========================================================================
-class _ProfileScreen extends StatelessWidget {
+class _ProfileScreen extends StatefulWidget {
   const _ProfileScreen({required this.c});
   final MishraaController c;
 
   @override
+  State<_ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<_ProfileScreen> {
+  late final TextEditingController _apiKeyCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _apiKeyCtrl = TextEditingController(text: widget.c.customApiKey);
+  }
+
+  @override
+  void dispose() {
+    _apiKeyCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final baseCtrl = TextEditingController(text: c.customApiBaseUrl);
-    final keyCtrl = TextEditingController(text: c.customApiKey);
+    final c = widget.c;
+    final hasKey = c.customApiKey.trim().isNotEmpty;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 150),
@@ -991,7 +1010,10 @@ class _ProfileScreen extends StatelessWidget {
               const Text('🚀 App Updates (GitHub Auto-Updater)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
               const SizedBox(height: 4),
               const Text('Installed: v${AppConstants.versionName} (Build ${AppConstants.versionCode}) • Flutter/Dart', style: TextStyle(color: _textMuted, fontSize: 12)),
-              const Text('Audio engine: youtube_explode_dart + just_audio', style: TextStyle(color: _textMuted, fontSize: 11)),
+              Text(
+                hasKey ? 'Discovery: Official YouTube Data API v3 + explode fallback' : 'Audio engine: youtube_explode_dart + just_audio',
+                style: const TextStyle(color: _textMuted, fontSize: 11),
+              ),
               const SizedBox(height: 10),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(backgroundColor: c.theme.primary),
@@ -1009,17 +1031,62 @@ class _ProfileScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('🔑 Optional Custom API Key (Local Only)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-              const Text('Stored ONLY on your device (never sent to GitHub or Firestore).', style: TextStyle(color: _textMuted, fontSize: 11)),
-              const SizedBox(height: 8),
-              TextField(controller: baseCtrl, decoration: const InputDecoration(labelText: 'Base URL (https://...)', border: OutlineInputBorder())),
-              const SizedBox(height: 8),
-              TextField(controller: keyCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'API Key', border: OutlineInputBorder())),
-              const SizedBox(height: 8),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: c.theme.primary),
-                onPressed: () => c.saveCustomApi(baseCtrl.text, keyCtrl.text),
-                child: const Text('Save Locally', style: TextStyle(color: Colors.white)),
+              const Text('🔑 YouTube Data API v3 Key (Local Only)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+              const SizedBox(height: 4),
+              const Text(
+                'Stored ONLY on your phone (never sent to GitHub or Firestore). When set, Mishraa uses Official YouTube Data API v3 for ultra-fast LK Trending & Search (with automatic youtube_explode_dart fallback).',
+                style: TextStyle(color: _textMuted, fontSize: 11, height: 1.4),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _apiKeyCtrl,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: const InputDecoration(
+                  labelText: 'API Key (AIza...)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              if (c.customApiStatus.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  c.customApiStatus,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: c.customApiOk ? const Color(0xFF4ADE80) : const Color(0xFFFBBF24),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: c.testingApi ? null : () => c.testYouTubeApiKey(_apiKeyCtrl.text),
+                      child: Text(c.testingApi ? 'Testing...' : 'Test Key'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(backgroundColor: c.theme.primary),
+                      onPressed: () => c.saveYouTubeApiKey(_apiKeyCtrl.text),
+                      child: const Text('Save', style: TextStyle(color: Colors.white)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton(
+                    onPressed: hasKey || _apiKeyCtrl.text.isNotEmpty
+                        ? () {
+                            _apiKeyCtrl.clear();
+                            c.clearYouTubeApiKey();
+                          }
+                        : null,
+                    child: const Text('Clear'),
+                  ),
+                ],
               ),
             ],
           ),
