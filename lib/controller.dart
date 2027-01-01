@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,6 +13,7 @@ import 'models.dart';
 import 'services/audius_service.dart';
 import 'services/firebase_service.dart';
 import 'services/google_youtube_service.dart';
+import 'services/local_stream_proxy.dart';
 import 'services/updater_service.dart';
 import 'services/youtube_service.dart';
 
@@ -22,13 +24,18 @@ class MishraaController extends ChangeNotifier {
     _init();
   }
 
+  static const MethodChannel _mediaChannel = MethodChannel('com.mishraa.app/media');
+
   final MishraaYouTubeService ytService = MishraaYouTubeService();
   final AudiusService audius = AudiusService();
   final GoogleYouTubeService googleYt = GoogleYouTubeService();
   final FirebaseService firebase = FirebaseService();
   final UpdaterService updater = UpdaterService();
+  final LocalStreamProxy streamProxy = LocalStreamProxy();
   final AudioPlayer mainPlayer = AudioPlayer();
   final AudioPlayer deckBPlayer = AudioPlayer();
+  int _lastNotifSec = -1;
+  double? streamCacheProgress;
 
   late SharedPreferences _prefs;
   final Map<String, MishraaTrack> _known = {};
@@ -117,25 +124,75 @@ class MishraaController extends ChangeNotifier {
     _wirePlayers();
     unawaited(refreshDiscover(selectedCategory));
     unawaited(checkForUpdate(silent: true));
+    unawaited(_silentRefreshYouTubeSync());
+  }
+
+  void _pushMediaNotification({bool force = false}) {
+    final t = currentTrack;
+    if (t == null) return;
+    final sec = position.inSeconds;
+    if (!force && sec == _lastNotifSec) return;
+    _lastNotifSec = sec;
+    unawaited(
+      _mediaChannel.invokeMethod('updateNowPlaying', {
+        'title': t.title,
+        'artist': t.artist,
+        'artworkUrl': t.artworkUrl,
+        'isPlaying': isPlaying,
+        'buffering': buffering,
+        'positionMs': position.inMilliseconds,
+        'durationMs': duration.inMilliseconds,
+      }).catchError((_) => null),
+    );
   }
 
   void _wirePlayers() {
+    _mediaChannel.setMethodCallHandler((call) async {
+      if (call.method == 'onMediaAction') {
+        final action = call.arguments?.toString() ?? '';
+        switch (action) {
+          case 'prev':
+            await playPrev();
+            break;
+          case 'next':
+            await playNext();
+            break;
+          case 'toggle':
+            await togglePlayPause();
+            break;
+          case 'play':
+            if (!mainPlayer.playing) await mainPlayer.play();
+            break;
+          case 'pause':
+            if (mainPlayer.playing) await mainPlayer.pause();
+            break;
+        }
+      } else if (call.method == 'onMediaSeek') {
+        final ms = (call.arguments is num) ? (call.arguments as num).toInt() : 0;
+        await seekTo(Duration(milliseconds: ms));
+      }
+    });
+
     mainPlayer.playingStream.listen((p) {
       isPlaying = p;
+      _pushMediaNotification(force: true);
       notifyListeners();
     });
     mainPlayer.positionStream.listen((pos) {
       position = pos;
+      _pushMediaNotification();
       notifyListeners();
     });
     mainPlayer.durationStream.listen((dur) {
       if (dur != null) {
         duration = dur;
+        _pushMediaNotification(force: true);
         notifyListeners();
       }
     });
     mainPlayer.processingStateStream.listen((st) {
       buffering = st == ProcessingState.loading || st == ProcessingState.buffering;
+      _pushMediaNotification(force: true);
       if (st == ProcessingState.completed) {
         if (repeatMode == RepeatOption.one) {
           mainPlayer.seek(Duration.zero);
@@ -154,7 +211,7 @@ class MishraaController extends ChangeNotifier {
 
   void _restoreState() {
     theme = AppThemeOption.fromKey(_prefs.getString('theme'));
-    guestMode = _prefs.getBool('guest_mode') ?? false;
+    guestMode = _prefs.getBool('guest_mode') ?? true;
     final uid = _prefs.getString('auth_uid');
     final email = _prefs.getString('auth_email');
     final name = _prefs.getString('auth_name');
@@ -162,26 +219,108 @@ class MishraaController extends ChangeNotifier {
     final refTok = _prefs.getString('auth_refresh_token');
     if (uid != null && email != null && idTok != null && refTok != null) {
       session = UserSession(uid: uid, email: email, displayName: name ?? email.split('@').first, idToken: idTok, refreshToken: refTok);
+      guestMode = false;
     }
-    showAuthScreen = session == null && !guestMode;
+    // Stay signed in by default — never block the user with a login wall on reopen
+    showAuthScreen = false;
 
     likedTracks = _loadTracks('liked_tracks');
     recentTracks = _loadTracks('recent_tracks');
     playlists = _loadPlaylists('playlists');
+    _restoreYouTubeSync();
+
     customApiBaseUrl = _prefs.getString('custom_api_base') ?? '';
     customApiKey = _prefs.getString('custom_api_key') ?? '';
     if (customApiKey.trim().isNotEmpty) {
       customApiOk = true;
       customApiStatus = '✓ Saved on device — Official YouTube Data API v3 enabled.';
     }
-    for (final t in [...likedTracks, ...recentTracks]) {
+    for (final t in [...likedTracks, ...recentTracks, ...ytSyncedLikes]) {
       _known[t.id] = t;
+    }
+    for (final pl in ytSyncedPlaylists) {
+      for (final t in pl.tracks) {
+        _known[t.id] = t;
+      }
     }
     unawaited(_refreshOfflineCache());
     if (session != null) {
       unawaited(_syncFromCloud(session!));
     }
     notifyListeners();
+  }
+
+  void _saveYouTubeSync() {
+    _prefs.setString('yt_synced_email', ytSyncedEmail);
+    _prefs.setString('yt_synced_name', ytSyncedName);
+    _prefs.setBool('yt_sync_ok', ytSyncOk);
+    _saveTracks('yt_synced_likes', ytSyncedLikes);
+    final plData = ytSyncedPlaylists
+        .map((p) => {
+              'id': p.id,
+              'title': p.title,
+              'itemCount': p.itemCount,
+              'tracks': p.tracks.map((t) => t.toJson()).toList(),
+            })
+        .toList();
+    _prefs.setString('yt_synced_playlists', jsonEncode(plData));
+  }
+
+  void _restoreYouTubeSync() {
+    ytSyncedEmail = _prefs.getString('yt_synced_email') ?? '';
+    ytSyncedName = _prefs.getString('yt_synced_name') ?? '';
+    ytSyncOk = _prefs.getBool('yt_sync_ok') ?? false;
+    ytSyncedLikes = _loadTracks('yt_synced_likes');
+    try {
+      final raw = _prefs.getString('yt_synced_playlists') ?? '[]';
+      final arr = jsonDecode(raw) as List;
+      ytSyncedPlaylists = arr.map((e) {
+        final m = Map<String, dynamic>.from(e as Map);
+        final trRaw = (m['tracks'] as List?) ?? const [];
+        final tr = trRaw.map((x) => MishraaTrack.fromJson(Map<String, dynamic>.from(x as Map))).toList();
+        return YouTubeLibraryPlaylist(
+          id: (m['id'] ?? '').toString(),
+          title: (m['title'] ?? 'Playlist').toString(),
+          itemCount: (m['itemCount'] is num) ? (m['itemCount'] as num).toInt() : tr.length,
+          tracks: tr,
+        );
+      }).toList();
+    } catch (_) {
+      ytSyncedPlaylists = [];
+    }
+    if (ytSyncedEmail.isNotEmpty) {
+      ytSyncStatus = '✓ Signed in as $ytSyncedEmail (${ytSyncedLikes.length} likes, ${ytSyncedPlaylists.length} playlists)';
+    }
+  }
+
+  Future<void> _silentRefreshYouTubeSync() async {
+    if (ytSyncedEmail.isEmpty) return;
+    final res = await googleYt.trySilentSignInAndSync();
+    if (res == null) return;
+    ytSyncedEmail = res.accountEmail;
+    ytSyncedName = res.accountName;
+    ytSyncedLikes = res.likedTracks;
+    ytSyncedPlaylists = res.playlists;
+    for (final t in res.likedTracks) {
+      _known[t.id] = t;
+    }
+    for (final pl in res.playlists) {
+      for (final t in pl.tracks) {
+        _known[t.id] = t;
+      }
+    }
+    ytSyncOk = true;
+    ytSyncStatus = '✓ Synced ${res.likedTracks.length} likes & ${res.playlists.length} playlists!';
+    _saveYouTubeSync();
+    notifyListeners();
+  }
+
+  Future<File> _tempStreamFile(String trackId) async {
+    final base = await getTemporaryDirectory();
+    final dir = Directory('${base.path}/mishraa_stream_cache');
+    if (!await dir.exists()) await dir.create(recursive: true);
+    final safe = trackId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    return File('${dir.path}/$safe.m4a');
   }
 
   Future<Directory> _downloadsDir() async {
@@ -443,7 +582,7 @@ class MishraaController extends ChangeNotifier {
     }
   }
 
-  // ---- Audio Playback (100% Native Spotify-Style Audio via NewPipeExtractor v0.27.1) ----
+  // ---- Audio Playback (100% Native Spotify-Style Audio via NewPipeExtractor + LocalStreamProxy) ----
   Future<void> playTrack(MishraaTrack track, {List<MishraaTrack>? newQueue}) async {
     _known[track.id] = track;
     if (newQueue != null && newQueue.isNotEmpty) queue = List.of(newQueue);
@@ -452,12 +591,14 @@ class MishraaController extends ChangeNotifier {
     currentTrack = track;
     deckATrack = track;
     buffering = true;
+    streamCacheProgress = null;
     officialEmbedActive = false;
     lyricsText = '';
     position = Duration.zero;
     duration = Duration(seconds: track.durationSec);
     recentTracks = [track, ...recentTracks.where((t) => t.id != track.id)].take(30).toList();
     _saveTracks('recent_tracks', recentTracks);
+    _pushMediaNotification(force: true);
     notifyListeners();
 
     try {
@@ -467,20 +608,60 @@ class MishraaController extends ChangeNotifier {
       } else if (track.source == 'local') {
         await mainPlayer.setFilePath(track.streamRef);
       } else {
-        final stream = await ytService.resolveAudioStream(track.streamRef);
-        if (track.durationSec <= 0 && stream.durationSec > 0) {
-          duration = Duration(seconds: stream.durationSec);
+        final tempFile = await _tempStreamFile(track.id);
+        if (await tempFile.exists() && await tempFile.length() > 50000) {
+          await mainPlayer.setFilePath(tempFile.path);
+        } else {
+          final stream = await ytService.resolveAudioStream(track.streamRef);
+          if (track.durationSec <= 0 && stream.durationSec > 0) {
+            duration = Duration(seconds: stream.durationSec);
+          }
+          try {
+            if (stream.isHls) {
+              await mainPlayer.setAudioSource(
+                AudioSource.uri(Uri.parse(stream.url), headers: stream.headers),
+              );
+            } else {
+              final proxyUrl = await streamProxy.registerStream(
+                key: track.id,
+                url: stream.url,
+                headers: stream.headers,
+                mimeType: stream.mimeType,
+                totalBytes: stream.totalBytes,
+              );
+              await mainPlayer.setAudioSource(AudioSource.uri(Uri.parse(proxyUrl)));
+            }
+          } catch (_) {
+            // Automatic fallback: buffer cleanly via Dart http.Client into temp cache and play locally
+            if (currentTrack?.id != track.id) return;
+            streamCacheProgress = 0.05;
+            notifyListeners();
+            showToastMsg('Buffering audio stream...');
+            await ytService.downloadAudioFile(
+              videoId: track.streamRef,
+              destination: tempFile,
+              onProgress: (p) {
+                if (currentTrack?.id == track.id) {
+                  streamCacheProgress = p;
+                  notifyListeners();
+                }
+              },
+            );
+            if (currentTrack?.id != track.id) return;
+            streamCacheProgress = null;
+            await mainPlayer.setFilePath(tempFile.path);
+          }
         }
-        await mainPlayer.setAudioSource(
-          AudioSource.uri(Uri.parse(stream.url), headers: stream.headers),
-        );
       }
       await mainPlayer.setSpeed(speed);
       _applyVolumes();
       await mainPlayer.play();
+      _pushMediaNotification(force: true);
     } catch (e) {
       buffering = false;
       isPlaying = false;
+      streamCacheProgress = null;
+      _pushMediaNotification(force: true);
       final msg = e.toString().replaceFirst('Exception: ', '');
       showToastMsg('⚠ $msg');
       notifyListeners();
@@ -590,6 +771,8 @@ class MishraaController extends ChangeNotifier {
     notifyListeners();
   }
 
+  MishraaTrack? trackById(String id) => _known[id];
+
   // ---- Dual-Deck DJ Mix Lab ----
   Future<void> loadDeckB(MishraaTrack track) async {
     deckBTrack = track;
@@ -598,15 +781,22 @@ class MishraaController extends ChangeNotifier {
       final offline = await _offlineFile(track.id);
       if (await offline.exists() && await offline.length() > 10000) {
         await deckBPlayer.setFilePath(offline.path);
-      } else if (track.source == 'audius') {
-        await deckBPlayer.setAudioSource(
-          AudioSource.uri(Uri.parse(audius.streamUrlFor(track.streamRef))),
-        );
       } else {
         final stream = await ytService.resolveAudioStream(track.streamRef);
-        await deckBPlayer.setAudioSource(
-          AudioSource.uri(Uri.parse(stream.url), headers: stream.headers),
-        );
+        if (stream.isHls) {
+          await deckBPlayer.setAudioSource(
+            AudioSource.uri(Uri.parse(stream.url), headers: stream.headers),
+          );
+        } else {
+          final proxyUrl = await streamProxy.registerStream(
+            key: '${track.id}_b',
+            url: stream.url,
+            headers: stream.headers,
+            mimeType: stream.mimeType,
+            totalBytes: stream.totalBytes,
+          );
+          await deckBPlayer.setAudioSource(AudioSource.uri(Uri.parse(proxyUrl)));
+        }
       }
       _applyVolumes();
       await deckBPlayer.play();
@@ -695,6 +885,7 @@ class MishraaController extends ChangeNotifier {
       }
       ytSyncOk = true;
       ytSyncStatus = '✓ Synced ${res.likedTracks.length} likes & ${res.playlists.length} playlists!';
+      _saveYouTubeSync();
       showToastMsg('YouTube Synced ✓ (${res.playlists.length} playlists)');
     } catch (e) {
       ytSyncOk = false;
@@ -721,6 +912,7 @@ class MishraaController extends ChangeNotifier {
     ytSyncedPlaylists = [];
     ytSyncOk = false;
     ytSyncStatus = 'Disconnected.';
+    _saveYouTubeSync();
     notifyListeners();
     showToastMsg('YouTube account disconnected');
   }
@@ -957,6 +1149,8 @@ class MishraaController extends ChangeNotifier {
     _toastTimer?.cancel();
     _sleepTimer?.cancel();
     _autoMixTimer?.cancel();
+    unawaited(_mediaChannel.invokeMethod('dismiss').catchError((_) => null));
+    unawaited(streamProxy.dispose());
     mainPlayer.dispose();
     deckBPlayer.dispose();
     ytService.dispose();

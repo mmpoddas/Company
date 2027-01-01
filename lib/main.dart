@@ -250,6 +250,7 @@ class _MishraaShell extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (c.downloadProgress.isNotEmpty) _DownloadProgressBanner(c: c),
                       if (c.currentTrack != null) _MiniPlayer(c: c),
                       _BottomNav(c: c),
                     ],
@@ -406,8 +407,27 @@ class _TrackRow extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (prog != null) ...[
+                        const SizedBox(width: 8),
+                        Text(
+                          '${(prog * 100).round()}%',
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: c.theme.primary),
+                        ),
+                      ],
                     ],
                   ),
+                  if (prog != null) ...[
+                    const SizedBox(height: 5),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: LinearProgressIndicator(
+                        value: prog.clamp(0.0, 1.0),
+                        minHeight: 3,
+                        backgroundColor: Colors.white12,
+                        color: c.theme.primary,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -2028,6 +2048,64 @@ void _openNowPlayingModal(BuildContext context, MishraaController c) {
   );
 }
 
+class _DownloadProgressBanner extends StatelessWidget {
+  const _DownloadProgressBanner({required this.c});
+  final MishraaController c;
+
+  @override
+  Widget build(BuildContext context) {
+    final entry = c.downloadProgress.entries.first;
+    final track = c.trackById(entry.key);
+    final pct = entry.value.clamp(0.0, 1.0);
+    final count = c.downloadProgress.length;
+    final label = track?.title ?? 'Downloading audio...';
+    return _GlassBox(
+      margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+      radius: 18,
+      blur: 24,
+      fillAlpha: 0.16,
+      borderAlpha: 0.28,
+      tintColor: c.theme.primary,
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.downloading_rounded, color: c.theme.primary, size: 17),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  count > 1 ? 'Downloading $count • $label' : 'Downloading • $label',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${(pct * 100).round()}%',
+                style: TextStyle(color: c.theme.primary, fontSize: 12, fontWeight: FontWeight.w800),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: pct,
+              minHeight: 4,
+              backgroundColor: Colors.white24,
+              color: c.theme.primary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _MiniPlayer extends StatelessWidget {
   const _MiniPlayer({required this.c});
   final MishraaController c;
@@ -2037,6 +2115,7 @@ class _MiniPlayer extends StatelessWidget {
     final t = c.currentTrack!;
     final durMs = math.max(1, c.duration.inMilliseconds);
     final pct = (c.position.inMilliseconds / durMs).clamp(0.0, 1.0);
+    final cachePct = c.streamCacheProgress;
     return GestureDetector(
       onTap: () => _openNowPlayingModal(context, c),
       child: _GlassBox(
@@ -2057,15 +2136,24 @@ class _MiniPlayer extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
-                  Text(t.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white60, fontSize: 11.5)),
+                  Text(
+                    cachePct != null
+                        ? 'Buffering ${(cachePct * 100).round()}% • ${t.artist}'
+                        : c.buffering
+                            ? 'Loading stream • ${t.artist}'
+                            : t.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white60, fontSize: 11.5),
+                  ),
                   const SizedBox(height: 5),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(99),
                     child: LinearProgressIndicator(
-                      value: pct,
-                      minHeight: 2.5,
+                      value: cachePct ?? (c.buffering ? null : pct),
+                      minHeight: 3,
                       backgroundColor: Colors.white24,
-                      color: Colors.white,
+                      color: (cachePct != null || c.buffering) ? c.theme.primary : Colors.white,
                     ),
                   ),
                 ],

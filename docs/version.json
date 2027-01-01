@@ -1,7 +1,7 @@
 {
-  "versionCode": 20300,
-  "versionName": "2.3.0",
-  "apkUrl": "https://github.com/mmpoddas/Company/releases/download/v2.3.0/mishraa-v2.3.0.apk",
+  "versionCode": 20400,
+  "versionName": "2.4.0",
+  "apkUrl": "https://github.com/mmpoddas/Company/releases/download/v2.4.0/mishraa-v2.4.0.apk",
   "publishedAt": "2027-01-01",
-  "notes": "Mishraa v2.3.0 (100% Native Spotify-Style YouTube Audio!): Replaced video embed box with native Android NewPipeExtractor v0.27.1 + Rhino JS deciphering engine! Plays YouTube songs purely natively inside the Liquid Glass Mini-Player & Now Playing sheet (no video embed, YouTube-only catalog), plus Google Sign-In YouTube Sync, Offline M4A Vault & Mix Lab!"
+  "notes": "Mishraa v2.4.0: Fixed online streaming `(0) Source error` with LocalStreamProxy (Dart http.Client loopback + auto temp-cache fallback), persistent Google YouTube Sync & auto-login by default, native Android Media Notification (lock-screen Prev/Play-Pause/Next + live progress bar), and Liquid Glass Download Progress Bar!"
 }

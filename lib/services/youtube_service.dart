@@ -12,6 +12,7 @@ class ResolvedAudioStream {
     required this.url,
     required this.headers,
     required this.totalBytes,
+    this.mimeType = 'audio/mp4',
     this.isHls = false,
     this.durationSec = 0,
   });
@@ -19,6 +20,7 @@ class ResolvedAudioStream {
   final String url;
   final Map<String, String> headers;
   final int totalBytes;
+  final String mimeType;
   final bool isHls;
   final int durationSec;
 }
@@ -425,10 +427,12 @@ class MishraaYouTubeService {
       }
       final isHls = raw['isHls'] == true;
       final durationSec = (raw['durationSec'] as num?)?.toInt() ?? 0;
+      final mimeType = (raw['mimeType'] ?? 'audio/mp4').toString();
       return ResolvedAudioStream(
         url: url,
         headers: headers,
         totalBytes: 0,
+        mimeType: mimeType,
         isHls: isHls,
         durationSec: durationSec,
       );

@@ -86,6 +86,19 @@ class GoogleYouTubeService {
     return _fetchLibrary(account);
   }
 
+  Future<YouTubeSyncResult?> trySilentSignInAndSync() async {
+    try {
+      await _ensureInit();
+      final future = GoogleSignIn.instance.attemptLightweightAuthentication();
+      final account = future != null ? await future : null;
+      if (account == null) return null;
+      _account = account;
+      return await _fetchLibrary(account);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<YouTubeSyncResult> syncExisting() async {
     await _ensureInit();
     final account = _account;

@@ -53,5 +53,11 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 NewPipeBridge.handle(call, result)
             }
+
+        val mediaChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, MediaNotificationBridge.CHANNEL)
+        MediaNotificationBridge.init(this, mediaChannel)
+        mediaChannel.setMethodCallHandler { call, result ->
+            MediaNotificationBridge.handle(this, call, result)
+        }
     }
 }
