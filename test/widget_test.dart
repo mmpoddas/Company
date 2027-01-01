@@ -5,8 +5,8 @@ import 'package:mishraa/services/youtube_service.dart';
 void main() {
   test('Mishraa constants match package and semver', () {
     expect(AppConstants.packageName, 'com.mishraa.app');
-    expect(AppConstants.versionName, '2.1.0');
-    expect(AppConstants.versionCode, 20100);
+    expect(AppConstants.versionName, '2.2.0');
+    expect(AppConstants.versionCode, 20200);
   });
 
   test('isValidStreamUri rejects empty or hostless URIs', () {

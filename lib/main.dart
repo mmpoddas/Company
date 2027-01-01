@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'controller.dart';
 import 'models.dart';
+import 'widgets/official_player_widget.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -250,6 +251,49 @@ class _MishraaShell extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (c.officialEmbedActive && c.currentTrack?.source == 'ytmusic')
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                          child: _GlassBox(
+                            radius: 20,
+                            blur: 24,
+                            fillAlpha: 0.22,
+                            borderAlpha: 0.3,
+                            tintColor: const Color(0xFF0E101E),
+                            padding: const EdgeInsets.all(6),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(8, 2, 4, 6),
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.play_circle_filled_rounded, color: Color(0xFFFF2E63), size: 16),
+                                      const SizedBox(width: 6),
+                                      const Expanded(
+                                        child: Text(
+                                          'Official YouTube Player • Full Song',
+                                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
+                                        ),
+                                      ),
+                                      GestureDetector(
+                                        onTap: c.toggleOfficialPlayer,
+                                        child: const Padding(
+                                          padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          child: Text('Native', style: TextStyle(fontSize: 11, color: Color(0xFF7DD3FC), fontWeight: FontWeight.w700)),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                OfficialYouTubeEmbed(
+                                  videoId: c.currentTrack!.streamRef,
+                                  height: 158,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       if (c.currentTrack != null) _MiniPlayer(c: c),
                       _BottomNav(c: c),
                     ],
@@ -397,12 +441,20 @@ class _TrackRow extends StatelessWidget {
                           borderRadius: BorderRadius.circular(5),
                         ),
                         child: Text(
-                          dl ? 'OFFLINE' : (track.durationSec > 0 ? _fmt(Duration(seconds: track.durationSec)) : 'AUDIO'),
+                          dl
+                              ? 'OFFLINE'
+                              : track.source == 'audius'
+                                  ? 'MP3'
+                                  : (track.durationSec > 0 ? _fmt(Duration(seconds: track.durationSec)) : 'AUDIO'),
                           style: TextStyle(
                             fontSize: 9,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.4,
-                            color: dl ? const Color(0xFF4ADE80) : _textMuted,
+                            color: dl
+                                ? const Color(0xFF4ADE80)
+                                : track.source == 'audius'
+                                    ? const Color(0xFF38BDF8)
+                                    : _textMuted,
                           ),
                         ),
                       ),
@@ -885,7 +937,7 @@ class _HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cats = ['All', 'Sinhala', 'Hindi', 'Tamil', 'English', 'Rap/EDM', 'Acoustic'];
+    final cats = ['All', 'Audius MP3', 'Sinhala', 'Hindi', 'Tamil', 'English', 'Rap/EDM', 'Acoustic'];
     final hero = c.currentTrack ?? (c.discoverTracks.isNotEmpty ? c.discoverTracks.first : null);
     final isHeroCurrent = hero != null && c.currentTrack?.id == hero.id;
     final picks = c.discoverTracks.take(10).toList();
@@ -1403,7 +1455,33 @@ class _SearchScreenState extends State<_SearchScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            ('all', 'All Sources'),
+            ('audius', 'Audius MP3'),
+            ('yt', 'YouTube'),
+          ].map((e) {
+            final sel = c.searchSource == e.$1;
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: GestureDetector(
+                onTap: () => c.setSearchSource(e.$1),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6.5),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(99),
+                    gradient: sel ? c.theme.gradient : null,
+                    color: sel ? null : Colors.white.withValues(alpha: 0.08),
+                    border: Border.all(color: Colors.white.withValues(alpha: sel ? 0.35 : 0.14)),
+                  ),
+                  child: Text(e.$2, style: TextStyle(color: sel ? Colors.white : Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 16),
         if (c.searchResults.isEmpty && !c.searching)
           GridView.count(
             shrinkWrap: true,
@@ -1605,6 +1683,7 @@ class _LibraryScreenState extends State<_LibraryScreen> {
               ('liked', 'Liked (${c.likedTracks.length})'),
               ('offline', 'Offline (${offline.length})'),
               ('playlists', 'Playlists (${c.playlists.length})'),
+              ('youtube', 'YouTube Sync (${c.ytSyncedPlaylists.length})'),
             ].map((e) {
               final sel = section == e.$1;
               return Padding(
@@ -1635,6 +1714,91 @@ class _LibraryScreenState extends State<_LibraryScreen> {
           const SizedBox(height: 8),
           if (offline.isEmpty) const Text('Tap ⬇ on any song to download offline!', style: TextStyle(color: _textMuted)),
           ...offline.map((t) => _TrackRow(c: c, track: t, queue: offline, showDeleteOffline: true)),
+        ] else if (section == 'youtube') ...[
+          _GlassBox(
+            radius: 22,
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  c.ytSyncedEmail.isNotEmpty
+                      ? '✓ Connected: ${c.ytSyncedEmail}'
+                      : 'Connect YouTube Account (Google)',
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Official Google OAuth (youtube.readonly) syncs your YouTube & YouTube Music playlists and liked videos into Mishraa.',
+                  style: TextStyle(color: _textMuted, fontSize: 11.5, height: 1.4),
+                ),
+                if (c.ytSyncStatus.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    c.ytSyncStatus,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: c.ytSyncOk ? const Color(0xFF4ADE80) : const Color(0xFFFBBF24),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(backgroundColor: c.theme.primary),
+                        onPressed: c.ytSyncBusy ? null : c.connectYouTubeAccount,
+                        icon: const Icon(Icons.sync_rounded, color: Colors.white, size: 18),
+                        label: Text(
+                          c.ytSyncBusy
+                              ? 'Syncing...'
+                              : (c.ytSyncedEmail.isNotEmpty ? 'Refresh Sync' : 'Connect Google'),
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                    if (c.ytSyncedEmail.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      OutlinedButton(onPressed: c.disconnectYouTubeAccount, child: const Text('Unlink')),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (c.ytSyncedPlaylists.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            const Text('Your YouTube Playlists', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            ...c.ytSyncedPlaylists.map((pl) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _GlassBox(
+                    radius: 20,
+                    padding: const EdgeInsets.all(8),
+                    child: ListTile(
+                      leading: Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(gradient: c.theme.gradient, borderRadius: BorderRadius.circular(14)),
+                        child: const Icon(Icons.play_lesson_rounded, color: Colors.white),
+                      ),
+                      title: Text(pl.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
+                      subtitle: Text('${pl.tracks.length} loaded (${pl.itemCount} total)', style: const TextStyle(color: _textMuted, fontSize: 11.5)),
+                      onTap: () {
+                        if (pl.tracks.isNotEmpty) c.playTrack(pl.tracks.first, newQueue: pl.tracks);
+                      },
+                    ),
+                  ),
+                )),
+          ],
+          if (c.ytSyncedLikes.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text('Liked on YouTube (${c.ytSyncedLikes.length})', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            ...c.ytSyncedLikes.map((t) => _TrackRow(c: c, track: t, queue: c.ytSyncedLikes)),
+          ],
         ] else ...[
           if (c.playlists.isEmpty)
             ElevatedButton(
@@ -1800,6 +1964,57 @@ class _ProfileScreenState extends State<_ProfileScreen> {
                 onPressed: c.checkingUpdate ? null : () => c.checkForUpdate(silent: false),
                 icon: const Icon(Icons.system_update_rounded, color: Colors.white),
                 label: Text(c.checkingUpdate ? 'Checking...' : 'Check for Updates Now', style: const TextStyle(color: Colors.white)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _GlassBox(
+          radius: 24,
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('▶ YouTube Account Sync (Google OAuth)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+              const SizedBox(height: 4),
+              Text(
+                c.ytSyncedEmail.isNotEmpty
+                    ? 'Connected as ${c.ytSyncedEmail} (${c.ytSyncedPlaylists.length} playlists, ${c.ytSyncedLikes.length} likes).'
+                    : 'Sign in with Google (youtube.readonly) to import your YouTube / YouTube Music playlists & liked videos.',
+                style: const TextStyle(color: _textMuted, fontSize: 11, height: 1.4),
+              ),
+              if (c.ytSyncStatus.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  c.ytSyncStatus,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: c.ytSyncOk ? const Color(0xFF4ADE80) : const Color(0xFFFBBF24),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(backgroundColor: c.theme.primary),
+                      onPressed: c.ytSyncBusy ? null : c.connectYouTubeAccount,
+                      icon: const Icon(Icons.account_circle_rounded, color: Colors.white, size: 18),
+                      label: Text(
+                        c.ytSyncBusy
+                            ? 'Syncing...'
+                            : (c.ytSyncedEmail.isNotEmpty ? 'Refresh YouTube Sync' : 'Connect YouTube (Google)'),
+                        style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                  if (c.ytSyncedEmail.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    OutlinedButton(onPressed: c.disconnectYouTubeAccount, child: const Text('Unlink')),
+                  ],
+                ],
               ),
             ],
           ),
@@ -2062,6 +2277,39 @@ class _NowPlayingSheet extends StatelessWidget {
                       ),
                       child: _Artwork(track: t, size: artSize, radius: 28),
                     ),
+                    if (t.source == 'ytmusic') ...[
+                      const SizedBox(height: 12),
+                      GestureDetector(
+                        onTap: () {
+                          final turningOn = !c.officialEmbedActive;
+                          c.toggleOfficialPlayer();
+                          if (turningOn) Navigator.pop(context);
+                        },
+                        child: _GlassBox(
+                          radius: 99,
+                          blur: 14,
+                          fillAlpha: c.officialEmbedActive ? 0.24 : 0.1,
+                          borderAlpha: 0.22,
+                          tintColor: c.officialEmbedActive ? c.theme.primary : Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                c.officialEmbedActive ? Icons.headphones_rounded : Icons.play_circle_outline_rounded,
+                                color: Colors.white,
+                                size: 15,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                c.officialEmbedActive ? 'Switch to Native Audio' : 'Official Player (No 403)',
+                                style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                     const Spacer(),
                     // Title, artist, Like & Options glass circles
                     Row(

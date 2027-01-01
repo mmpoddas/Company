@@ -1,7 +1,7 @@
 {
-  "versionCode": 20100,
-  "versionName": "2.1.0",
-  "apkUrl": "https://github.com/mmpoddas/Company/releases/download/v2.1.0/mishraa-v2.1.0.apk",
+  "versionCode": 20200,
+  "versionName": "2.2.0",
+  "apkUrl": "https://github.com/mmpoddas/Company/releases/download/v2.2.0/mishraa-v2.2.0.apk",
   "publishedAt": "2027-01-01",
-  "notes": "Mishraa v2.1.0 (Liquid Glass UI!): Redesigned Home (Listen Now hero card, Top Picks carousel, Recently Played pills, greeting & avatar), floating frosted pill Mini-Player, and full-bleed blurred-artwork Now Playing player with circular glass controls, remaining time, real Volume slider, Queue sheet, Lyrics & Mix Lab — plus all v2.0.2 audio stream fixes!"
+  "notes": "Mishraa v2.2.0 (Hybrid Player + Audius HD MP3 + Google YouTube Sync!): Guaranteed playback with automatic Official YouTube Player fallback whenever YouTube blocks raw extraction (403/LOGIN_REQUIRED/Source error), zero-403 Audius HD MP3 streaming & offline downloads, plus official Google Sign-In (youtube.readonly) to sync your YouTube Music playlists & liked videos!"
 }

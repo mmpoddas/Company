@@ -1,0 +1,233 @@
+import 'dart:convert';
+
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:http/http.dart' as http;
+
+import '../models.dart';
+
+class YouTubeLibraryPlaylist {
+  const YouTubeLibraryPlaylist({
+    required this.id,
+    required this.title,
+    required this.itemCount,
+    required this.tracks,
+  });
+
+  final String id;
+  final String title;
+  final int itemCount;
+  final List<MishraaTrack> tracks;
+}
+
+class YouTubeSyncResult {
+  const YouTubeSyncResult({
+    required this.accountEmail,
+    required this.accountName,
+    required this.likedTracks,
+    required this.playlists,
+  });
+
+  final String accountEmail;
+  final String accountName;
+  final List<MishraaTrack> likedTracks;
+  final List<YouTubeLibraryPlaylist> playlists;
+}
+
+/// Official Google OAuth (youtube.readonly) integration to sync a user's
+/// YouTube / YouTube Music liked videos and playlists into Mishraa.
+/// Note: OAuth never returns raw audio URLs or API keys — playback uses the Hybrid Player.
+class GoogleYouTubeService {
+  static const List<String> _scopes = ['https://www.googleapis.com/auth/youtube.readonly'];
+  static const String _ytApiBase = 'https://www.googleapis.com/youtube/v3';
+
+  bool _initialized = false;
+  GoogleSignInAccount? _account;
+
+  GoogleSignInAccount? get currentAccount => _account;
+
+  Future<void> _ensureInit() async {
+    if (_initialized) return;
+    await GoogleSignIn.instance.initialize();
+    _initialized = true;
+  }
+
+  String _pickThumb(Map<String, dynamic>? thumbs, String videoId) {
+    if (thumbs != null) {
+      for (final k in ['maxres', 'standard', 'high', 'medium', 'default']) {
+        final u = thumbs[k]?['url']?.toString() ?? '';
+        if (u.isNotEmpty) return u;
+      }
+    }
+    return 'https://i.ytimg.com/vi/$videoId/hqdefault.jpg';
+  }
+
+  String _unescape(String s) => s
+      .replaceAll('&amp;', '&')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>');
+
+  int _parseIsoDuration(String iso) {
+    final m = RegExp(r'^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$').firstMatch(iso);
+    if (m == null) return 0;
+    final h = int.tryParse(m.group(1) ?? '0') ?? 0;
+    final min = int.tryParse(m.group(2) ?? '0') ?? 0;
+    final sec = int.tryParse(m.group(3) ?? '0') ?? 0;
+    return h * 3600 + min * 60 + sec;
+  }
+
+  Future<YouTubeSyncResult> signInAndSync() async {
+    await _ensureInit();
+    final account = await GoogleSignIn.instance.authenticate(scopeHint: _scopes);
+    _account = account;
+    return _fetchLibrary(account);
+  }
+
+  Future<YouTubeSyncResult> syncExisting() async {
+    await _ensureInit();
+    final account = _account;
+    if (account == null) {
+      return signInAndSync();
+    }
+    return _fetchLibrary(account);
+  }
+
+  Future<void> signOut() async {
+    await _ensureInit();
+    await GoogleSignIn.instance.signOut();
+    _account = null;
+  }
+
+  Future<YouTubeSyncResult> _fetchLibrary(GoogleSignInAccount account) async {
+    final authz = await account.authorizationClient.authorizeScopes(_scopes);
+    final headers = {'Authorization': 'Bearer ${authz.accessToken}'};
+
+    // 1. Liked Videos
+    final liked = <MishraaTrack>[];
+    final likedResp = await http
+        .get(
+          Uri.parse('$_ytApiBase/videos?part=snippet,contentDetails&myRating=like&maxResults=25'),
+          headers: headers,
+        )
+        .timeout(const Duration(seconds: 12));
+    if (likedResp.statusCode == 200) {
+      final items = (jsonDecode(likedResp.body)['items'] as List?) ?? const [];
+      for (final raw in items) {
+        if (raw is! Map) continue;
+        final item = Map<String, dynamic>.from(raw);
+        final vid = (item['id'] ?? '').toString();
+        if (vid.isEmpty) continue;
+        final snip = item['snippet'] is Map ? Map<String, dynamic>.from(item['snippet'] as Map) : <String, dynamic>{};
+        final cd = item['contentDetails'] is Map ? Map<String, dynamic>.from(item['contentDetails'] as Map) : <String, dynamic>{};
+        liked.add(
+          MishraaTrack(
+            id: 'ytm_$vid',
+            title: _unescape((snip['title'] ?? 'Untitled').toString()),
+            artist: _unescape((snip['channelTitle'] ?? 'YouTube').toString()),
+            album: 'YouTube Liked',
+            genre: 'YouTube',
+            source: 'ytmusic',
+            streamRef: vid,
+            artworkUrl: _pickThumb(
+              snip['thumbnails'] is Map ? Map<String, dynamic>.from(snip['thumbnails'] as Map) : null,
+              vid,
+            ),
+            durationSec: _parseIsoDuration((cd['duration'] ?? '').toString()),
+            downloadable: true,
+          ),
+        );
+      }
+    } else if (likedResp.statusCode == 403 || likedResp.statusCode == 401) {
+      final errMsg = _extractApiError(likedResp.body);
+      throw Exception('YouTube API access denied (${likedResp.statusCode}): $errMsg');
+    }
+
+    // 2. User Playlists (first 8 playlists, up to 25 items each)
+    final playlists = <YouTubeLibraryPlaylist>[];
+    final plResp = await http
+        .get(
+          Uri.parse('$_ytApiBase/playlists?part=snippet,contentDetails&mine=true&maxResults=8'),
+          headers: headers,
+        )
+        .timeout(const Duration(seconds: 12));
+    if (plResp.statusCode == 200) {
+      final plItems = (jsonDecode(plResp.body)['items'] as List?) ?? const [];
+      for (final rawPl in plItems) {
+        if (rawPl is! Map) continue;
+        final pl = Map<String, dynamic>.from(rawPl);
+        final plId = (pl['id'] ?? '').toString();
+        if (plId.isEmpty) continue;
+        final snip = pl['snippet'] is Map ? Map<String, dynamic>.from(pl['snippet'] as Map) : <String, dynamic>{};
+        final cd = pl['contentDetails'] is Map ? Map<String, dynamic>.from(pl['contentDetails'] as Map) : <String, dynamic>{};
+        final tracks = await _fetchPlaylistTracks(plId, headers);
+        playlists.add(
+          YouTubeLibraryPlaylist(
+            id: plId,
+            title: _unescape((snip['title'] ?? 'Playlist').toString()),
+            itemCount: (cd['itemCount'] as num?)?.toInt() ?? tracks.length,
+            tracks: tracks,
+          ),
+        );
+      }
+    }
+
+    return YouTubeSyncResult(
+      accountEmail: account.email,
+      accountName: account.displayName ?? account.email.split('@').first,
+      likedTracks: liked,
+      playlists: playlists,
+    );
+  }
+
+  Future<List<MishraaTrack>> _fetchPlaylistTracks(String playlistId, Map<String, String> headers) async {
+    final out = <MishraaTrack>[];
+    try {
+      final resp = await http
+          .get(
+            Uri.parse('$_ytApiBase/playlistItems?part=snippet,contentDetails&playlistId=$playlistId&maxResults=25'),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 10));
+      if (resp.statusCode != 200) return out;
+      final items = (jsonDecode(resp.body)['items'] as List?) ?? const [];
+      for (final raw in items) {
+        if (raw is! Map) continue;
+        final item = Map<String, dynamic>.from(raw);
+        final snip = item['snippet'] is Map ? Map<String, dynamic>.from(item['snippet'] as Map) : <String, dynamic>{};
+        final resId = snip['resourceId'] is Map ? Map<String, dynamic>.from(snip['resourceId'] as Map) : <String, dynamic>{};
+        final vid = (resId['videoId'] ?? '').toString();
+        if (vid.isEmpty) continue;
+        out.add(
+          MishraaTrack(
+            id: 'ytm_$vid',
+            title: _unescape((snip['title'] ?? 'Untitled').toString()),
+            artist: _unescape((snip['videoOwnerChannelTitle'] ?? snip['channelTitle'] ?? 'YouTube').toString()),
+            album: 'YouTube Playlist',
+            genre: 'YT Sync',
+            source: 'ytmusic',
+            streamRef: vid,
+            artworkUrl: _pickThumb(
+              snip['thumbnails'] is Map ? Map<String, dynamic>.from(snip['thumbnails'] as Map) : null,
+              vid,
+            ),
+            durationSec: 0,
+            downloadable: true,
+          ),
+        );
+      }
+    } catch (_) {
+      // Skip playlist if private/unavailable
+    }
+    return out;
+  }
+
+  String _extractApiError(String body) {
+    try {
+      final obj = jsonDecode(body);
+      return obj['error']?['message']?.toString() ?? 'Check OAuth Client ID & YouTube Data API v3';
+    } catch (_) {
+      return 'Check OAuth Client ID & YouTube Data API v3';
+    }
+  }
+}
