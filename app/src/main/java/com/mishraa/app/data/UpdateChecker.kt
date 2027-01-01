@@ -19,8 +19,9 @@ import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
 
 /**
- * Checks GitHub Releases API (and GitHub Pages version.json fallback) for new Mishraa APK versions.
- * Downloads the APK right inside the app with live progress and launches Android's package installer.
+ * Checks GitHub Releases API (and GitHub Pages version.json fallback) for newer Mishraa APK versions.
+ * Uses consistent semver comparison + versionCode (major*10000 + minor*100 + patch) so installed
+ * releases never trigger a false "Update Available" loop.
  */
 class UpdateChecker(private val context: Context) {
     private val client = OkHttpClient.Builder()
@@ -31,18 +32,49 @@ class UpdateChecker(private val context: Context) {
 
     suspend fun checkForUpdate(): Result<UpdateInfo?> = withContext(Dispatchers.IO) {
         runCatching {
-            // 1. Primary: GitHub Releases latest
             val ghInfo = runCatching { fetchFromGitHubRelease() }.getOrNull()
-            // 2. Fallback: GitHub Pages version.json (fast CDN, zero rate limit)
             val jsonInfo = runCatching { fetchFromVersionJson() }.getOrNull()
 
-            val best = listOfNotNull(ghInfo, jsonInfo).maxByOrNull { it.versionCode }
-            if (best != null && best.versionCode > BuildConfig.VERSION_CODE && best.apkUrl.isNotBlank()) {
-                best
-            } else {
-                null
-            }
+            val best = listOfNotNull(ghInfo, jsonInfo)
+                .filter { isStrictlyNewer(it) && it.apkUrl.isNotBlank() }
+                .maxByOrNull { semverToCode(it.versionName).coerceAtLeast(it.versionCode) }
+            best
         }
+    }
+
+    private fun isStrictlyNewer(info: UpdateInfo): Boolean {
+        val remoteSemver = normalizeSemver(info.versionName)
+        val localSemver = normalizeSemver(BuildConfig.VERSION_NAME)
+        val cmp = compareSemver(remoteSemver, localSemver)
+        if (cmp != 0) return cmp > 0
+        // Same semver string: never prompt again
+        return false
+    }
+
+    private fun normalizeSemver(raw: String): String =
+        raw.trim().removePrefix("v").removePrefix("V").substringBefore("-").trim()
+
+    private fun semverParts(raw: String): List<Int> {
+        val parts = normalizeSemver(raw).split(".").mapNotNull { it.filter(Char::isDigit).toIntOrNull() }
+        return listOf(
+            parts.getOrElse(0) { 0 },
+            parts.getOrElse(1) { 0 },
+            parts.getOrElse(2) { 0 }
+        )
+    }
+
+    private fun compareSemver(a: String, b: String): Int {
+        val pa = semverParts(a)
+        val pb = semverParts(b)
+        for (i in 0..2) {
+            if (pa[i] != pb[i]) return pa[i].compareTo(pb[i])
+        }
+        return 0
+    }
+
+    private fun semverToCode(ver: String): Int {
+        val p = semverParts(ver)
+        return p[0] * 10000 + p[1] * 100 + p[2]
     }
 
     private fun fetchFromGitHubRelease(): UpdateInfo? {
@@ -54,7 +86,7 @@ class UpdateChecker(private val context: Context) {
         client.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) return null
             val obj = JSONObject(resp.body?.string().orEmpty())
-            val tag = obj.optString("tag_name").removePrefix("v").trim()
+            val tag = normalizeSemver(obj.optString("tag_name"))
             val assets = obj.optJSONArray("assets") ?: return null
             var apkUrl = ""
             for (i in 0 until assets.length()) {
@@ -64,11 +96,10 @@ class UpdateChecker(private val context: Context) {
                     break
                 }
             }
-            if (apkUrl.isBlank()) return null
-            val code = semverToCode(tag)
+            if (tag.isBlank() || apkUrl.isBlank()) return null
             return UpdateInfo(
-                versionCode = code,
-                versionName = tag.ifBlank { "latest" },
+                versionCode = semverToCode(tag),
+                versionName = tag,
                 apkUrl = apkUrl,
                 notes = obj.optString("body").ifBlank { "Bug fixes and improvements." },
                 publishedAt = obj.optString("published_at").take(10)
@@ -85,23 +116,16 @@ class UpdateChecker(private val context: Context) {
             if (!resp.isSuccessful) return null
             val obj = JSONObject(resp.body?.string().orEmpty())
             val apkUrl = obj.optString("apkUrl")
-            if (apkUrl.isBlank()) return null
+            val verName = normalizeSemver(obj.optString("versionName"))
+            if (verName.isBlank() || apkUrl.isBlank()) return null
             return UpdateInfo(
-                versionCode = obj.optInt("versionCode", 1),
-                versionName = obj.optString("versionName", "1.0.0"),
+                versionCode = obj.optInt("versionCode", semverToCode(verName)),
+                versionName = verName,
                 apkUrl = apkUrl,
                 notes = obj.optString("notes", "New Mishraa update available!"),
                 publishedAt = obj.optString("publishedAt", "")
             )
         }
-    }
-
-    private fun semverToCode(ver: String): Int {
-        val parts = ver.split(".").mapNotNull { it.filter(Char::isDigit).toIntOrNull() }
-        val major = parts.getOrElse(0) { 1 }
-        val minor = parts.getOrElse(1) { 0 }
-        val patch = parts.getOrElse(2) { 0 }
-        return major * 10000 + minor * 100 + patch
     }
 
     suspend fun downloadApk(
@@ -114,7 +138,10 @@ class UpdateChecker(private val context: Context) {
             val apkFile = File(outDir, "mishraa-update.apk")
             if (apkFile.exists()) apkFile.delete()
 
-            val req = Request.Builder().url(url).header("User-Agent", "Mishraa-Updater/${BuildConfig.VERSION_NAME}").build()
+            val req = Request.Builder()
+                .url(url)
+                .header("User-Agent", "Mishraa-Updater/${BuildConfig.VERSION_NAME}")
+                .build()
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) throw IllegalStateException("APK download HTTP ${resp.code}")
                 val body = resp.body ?: throw IllegalStateException("Empty APK download")
@@ -133,6 +160,9 @@ class UpdateChecker(private val context: Context) {
                         output.flush()
                     }
                 }
+            }
+            if (!apkFile.exists() || apkFile.length() < 500_000L) {
+                throw IllegalStateException("Downloaded APK appears incomplete. Please try again.")
             }
             apkFile
         }

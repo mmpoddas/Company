@@ -43,6 +43,10 @@ import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.QueueMusic
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
@@ -1004,6 +1008,7 @@ fun NowPlayingSheet(
                 }
 
                 // Bottom Utility Row
+                val ctx = LocalContext.current
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     TextButton(onClick = { modalTab = "lyrics"; onLoadLyrics() }) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1015,6 +1020,18 @@ fun NowPlayingSheet(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(Icons.Rounded.Tune, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                             Text("Mix/EQ", color = MishraaColors.TextSecondary, fontSize = 10.sp)
+                        }
+                    }
+                    if (t.isPreview) {
+                        TextButton(onClick = {
+                            val q = Uri.encode("${t.title} ${t.artist}")
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/search?q=$q"))
+                            runCatching { ctx.startActivity(intent) }
+                        }) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Rounded.OpenInNew, contentDescription = null, tint = accent.primary, modifier = Modifier.size(20.dp))
+                                Text("Full Song", color = accent.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                     TextButton(onClick = { modalTab = "sleep" }) {
