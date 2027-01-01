@@ -3,8 +3,11 @@ package com.mishraa.app.data
 import com.mishraa.app.model.Track
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
@@ -15,6 +18,7 @@ class MusicRepository {
         .readTimeout(15, TimeUnit.SECONDS)
         .build()
 
+    private val jsonType = "application/json; charset=utf-8".toMediaType()
     private val audiusBase = "https://api.audius.co/v1"
     private val appTag = "Mishraa"
 
@@ -26,7 +30,7 @@ class MusicRepository {
         accentPalette[kotlin.math.abs(seed.hashCode()) % accentPalette.size]
 
     private fun httpGet(url: String, headers: Map<String, String> = emptyMap()): String {
-        val builder = Request.Builder().url(url).header("User-Agent", "Mishraa/1.0")
+        val builder = Request.Builder().url(url).header("User-Agent", "Mishraa/1.1")
         headers.forEach { (k, v) -> builder.header(k, v) }
         client.newCall(builder.build()).execute().use { resp ->
             if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
@@ -34,11 +38,146 @@ class MusicRepository {
         }
     }
 
-    /** Full-length, free, legal MP3 tracks from Audius — updates automatically with global releases. */
-    suspend fun fetchAudiusTrending(genre: String? = null, limit: Int = 20): List<Track> =
+    /**
+     * Unofficial YouTube Music InnerTube Search (WEB_REMIX client — same mechanism used by sigma67/ytmusicapi).
+     * Requires ZERO API key and returns real playable videoIds for Sinhala, Hindi, Tamil & Global full songs!
+     * Playback uses the official visible YouTube IFrame Embed Player (never rips raw audio streams).
+     */
+    suspend fun searchYouTubeMusic(query: String, limit: Int = 18): List<Track> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val gParam = if (!genre.isNullOrBlank() && !genre.equals("All", true)) {
+                val payload = JSONObject()
+                    .put(
+                        "context",
+                        JSONObject().put(
+                            "client",
+                            JSONObject()
+                                .put("clientName", "WEB_REMIX")
+                                .put("clientVersion", "1.20261201.01.00")
+                                .put("hl", "en")
+                                .put("gl", "LK")
+                        )
+                    )
+                    .put("query", query.trim())
+
+                val req = Request.Builder()
+                    .url("https://music.youtube.com/youtubei/v1/search?prettyPrint=false")
+                    .post(payload.toString().toRequestBody(jsonType))
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36")
+                    .header("Origin", "https://music.youtube.com")
+                    .header("Referer", "https://music.youtube.com/")
+                    .build()
+
+                val body = client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@runCatching emptyList()
+                    resp.body?.string().orEmpty()
+                }
+                parseYtMusicSearch(body, limit)
+            }.getOrDefault(emptyList())
+        }
+
+    suspend fun fetchYtMusicDiscover(category: String = "All", limit: Int = 16): List<Track> {
+        val q = when (category) {
+            "Sinhala" -> "new sinhala songs 2026 trending"
+            "Hindi" -> "latest hindi bollywood songs 2026"
+            "Tamil" -> "new tamil hit songs 2026"
+            "English" -> "new english pop hits 2026"
+            "Rap/EDM" -> "trending rap edm songs 2026"
+            "Acoustic" -> "sinhala unplugged acoustic songs"
+            else -> "trending songs sri lanka 2026"
+        }
+        return searchYouTubeMusic(q, limit)
+    }
+
+    private fun parseYtMusicSearch(jsonStr: String, limit: Int): List<Track> {
+        val root = JSONObject(jsonStr)
+        val out = mutableListOf<Track>()
+        val seenIds = mutableSetOf<String>()
+
+        fun extractRunsText(runs: JSONArray?): String {
+            if (runs == null) return ""
+            val sb = StringBuilder()
+            for (i in 0 until runs.length()) {
+                sb.append(runs.optJSONObject(i)?.optString("text").orEmpty())
+            }
+            return sb.toString().trim()
+        }
+
+        fun visit(node: Any?) {
+            if (out.size >= limit || node == null) return
+            when (node) {
+                is JSONObject -> {
+                    val renderer = node.optJSONObject("musicResponsiveListItemRenderer")
+                    if (renderer != null) {
+                        var videoId = renderer.optJSONObject("playlistItemData")?.optString("videoId").orEmpty()
+                        if (videoId.isBlank()) {
+                            videoId = renderer.optJSONObject("overlay")
+                                ?.optJSONObject("musicItemThumbnailOverlayRenderer")
+                                ?.optJSONObject("content")
+                                ?.optJSONObject("musicPlayButtonRenderer")
+                                ?.optJSONObject("playNavigationEndpoint")
+                                ?.optJSONObject("watchEndpoint")
+                                ?.optString("videoId").orEmpty()
+                        }
+                        if (videoId.length == 11 && seenIds.add(videoId)) {
+                            val cols = renderer.optJSONArray("flexColumns")
+                            val title = extractRunsText(
+                                cols?.optJSONObject(0)
+                                    ?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+                                    ?.optJSONObject("text")
+                                    ?.optJSONArray("runs")
+                            ).ifBlank { "YT Music Track" }
+                            val subRaw = extractRunsText(
+                                cols?.optJSONObject(1)
+                                    ?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+                                    ?.optJSONObject("text")
+                                    ?.optJSONArray("runs")
+                            )
+                            val artist = subRaw
+                                .split("•")
+                                .map { it.trim() }
+                                .firstOrNull { it.isNotBlank() && !it.equals("Video", true) && !it.equals("Song", true) && !it.equals("Episode", true) }
+                                ?: "YouTube Music"
+                            val thumb = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
+                            out += Track(
+                                id = "ytm_$videoId",
+                                title = title,
+                                artist = artist,
+                                album = "YouTube Music",
+                                genre = "YT Music",
+                                source = "ytmusic",
+                                streamUrl = videoId,
+                                artworkUrl = thumb,
+                                durationSec = 0,
+                                downloadable = false,
+                                isPreview = false,
+                                accentHex = pickAccent(videoId)
+                            )
+                        }
+                    }
+                    val keys = node.keys()
+                    while (keys.hasNext() && out.size < limit) {
+                        visit(node.opt(keys.next()))
+                    }
+                }
+                is JSONArray -> {
+                    for (i in 0 until node.length()) {
+                        if (out.size >= limit) break
+                        visit(node.opt(i))
+                    }
+                }
+            }
+        }
+        visit(root)
+        return out
+    }
+
+    /** Full-length, free, legal MP3 tracks from Audius — updates automatically with global releases. */
+    suspend fun fetchAudiusTrending(genre: String? = null, limit: Int = 18): List<Track> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val allowed = setOf("Electronic", "Hip-Hop/Rap", "Pop", "R&B/Soul", "Ambient", "Rock")
+                val gParam = if (!genre.isNullOrBlank() && allowed.contains(genre)) {
                     "&genre=${URLEncoder.encode(genre, "UTF-8")}"
                 } else ""
                 val body = httpGet("$audiusBase/tracks/trending?limit=$limit$gParam&app_name=$appTag")
@@ -46,7 +185,7 @@ class MusicRepository {
             }.getOrDefault(emptyList())
         }
 
-    suspend fun searchAudius(query: String, limit: Int = 20): List<Track> =
+    suspend fun searchAudius(query: String, limit: Int = 15): List<Track> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val q = URLEncoder.encode(query.trim(), "UTF-8")
@@ -89,7 +228,7 @@ class MusicRepository {
     }
 
     /** Live Sri Lanka & Global Top Charts via iTunes RSS + Search (auto-updates, zero API key needed). */
-    suspend fun fetchItunesTopCharts(country: String = "lk", limit: Int = 20): List<Track> =
+    suspend fun fetchItunesTopCharts(country: String = "lk", limit: Int = 15): List<Track> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val url = "https://itunes.apple.com/$country/rss/topsongs/limit=$limit/json"
@@ -138,7 +277,7 @@ class MusicRepository {
             }.getOrDefault(emptyList())
         }
 
-    suspend fun searchItunes(query: String, limit: Int = 20): List<Track> =
+    suspend fun searchItunes(query: String, limit: Int = 12): List<Track> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val q = URLEncoder.encode(query.trim(), "UTF-8")
@@ -170,7 +309,7 @@ class MusicRepository {
             }.getOrDefault(emptyList())
         }
 
-    /** Optional user-supplied custom Spotify/proxy API search (configured ONLY locally in Settings). */
+    /** Optional user-supplied custom Spotify/proxy API test (configured ONLY locally in Settings). */
     suspend fun testCustomApi(baseUrl: String, apiKey: String): Result<String> =
         withContext(Dispatchers.IO) {
             runCatching {

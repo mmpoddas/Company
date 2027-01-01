@@ -1,7 +1,7 @@
 {
-  "versionCode": 10001,
-  "versionName": "1.0.1",
-  "apkUrl": "https://github.com/mmpoddas/Company/releases/download/v1.0.1/mishraa-v1.0.1.apk",
+  "versionCode": 10100,
+  "versionName": "1.1.0",
+  "apkUrl": "https://github.com/mmpoddas/Company/releases/download/v1.1.0/mishraa-v1.1.0.apk",
   "publishedAt": "2027-01-01",
-  "notes": "Mishraa v1.0.1: Fixed the false 'Update Available' loop after installing the latest APK (proper semver + versionCode 10001 comparison), added 1-tap 'Full on YouTube' shortcut on 30s preview songs in Now Playing, and improved updater download verification!"
+  "notes": "Mishraa v1.1.0 BIG UPDATE: Added key-free YouTube Music discovery & search (inspired by sigma67/ytmusicapi InnerTube WEB_REMIX) + Official In-App YouTube Full-Song Player! Play FULL Sinhala, Hindi, Tamil, English & trending 2026/2027 songs directly inside Mishraa with zero API keys or expiring tokens!"
 }

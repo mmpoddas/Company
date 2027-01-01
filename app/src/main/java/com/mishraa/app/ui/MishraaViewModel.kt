@@ -44,6 +44,7 @@ data class MishraaUiState(
 
     // Live auto-updating catalog
     val loadingHome: Boolean = false,
+    val ytMusicDiscover: List<Track> = emptyList(),
     val audiusTrending: List<Track> = emptyList(),
     val sriLankaTop: List<Track> = emptyList(),
     val globalTop: List<Track> = emptyList(),
@@ -414,14 +415,16 @@ class MishraaViewModel(application: Application) : AndroidViewModel(application)
     fun refreshHomeCatalog(genre: String = _state.value.selectedGenre) {
         viewModelScope.launch {
             _state.update { it.copy(loadingHome = true, selectedGenre = genre) }
-            val audius = musicRepo.fetchAudiusTrending(genre = genre, limit = 20)
+            val ytm = musicRepo.fetchYtMusicDiscover(category = genre, limit = 16)
+            val audius = musicRepo.fetchAudiusTrending(genre = genre, limit = 18)
             val lk = musicRepo.fetchItunesTopCharts(country = "lk", limit = 15)
             val global = musicRepo.fetchItunesTopCharts(country = "us", limit = 15)
-            (audius + lk + global).forEach { allKnownTracks[it.id] = it }
+            (ytm + audius + lk + global).forEach { allKnownTracks[it.id] = it }
             val dl = allKnownTracks.keys.filter { downloader.isDownloaded(it) }.toSet()
             _state.update {
                 it.copy(
                     loadingHome = false,
+                    ytMusicDiscover = ytm,
                     audiusTrending = audius,
                     sriLankaTop = lk,
                     globalTop = global,
@@ -442,9 +445,10 @@ class MishraaViewModel(application: Application) : AndroidViewModel(application)
         if (q.isBlank()) return
         _state.update { it.copy(searchQuery = q, searching = true) }
         viewModelScope.launch {
-            val audiusRes = musicRepo.searchAudius(q, limit = 15)
-            val itunesRes = musicRepo.searchItunes(q, limit = 15)
-            val combined = audiusRes + itunesRes
+            val ytmRes = musicRepo.searchYouTubeMusic(q, limit = 16)
+            val audiusRes = musicRepo.searchAudius(q, limit = 12)
+            val itunesRes = musicRepo.searchItunes(q, limit = 10)
+            val combined = ytmRes + audiusRes + itunesRes
             combined.forEach { allKnownTracks[it.id] = it }
             _state.update { it.copy(searching = false, searchResults = combined) }
         }
@@ -454,13 +458,36 @@ class MishraaViewModel(application: Application) : AndroidViewModel(application)
     fun playTrack(track: Track, newQueue: List<Track>? = null) {
         allKnownTracks[track.id] = track
         val q = newQueue ?: _state.value.queue.ifEmpty { listOf(track) }
+        val recent = (listOf(track) + _state.value.recentlyPlayed.filterNot { it.id == track.id }).take(30)
+        saveTracksList("recent_tracks_json", recent)
+
+        if (track.source == "ytmusic") {
+            // Stop native MediaPlayer and display the visible official YouTube IFrame Player
+            audio.pauseMain()
+            audio.pauseDeckB()
+            _state.update {
+                it.copy(
+                    currentTrack = track,
+                    queue = q,
+                    positionMs = 0,
+                    durationMs = 0,
+                    isPlaying = true,
+                    recentlyPlayed = recent,
+                    nowPlayingOpen = true,
+                    lyricsText = ""
+                )
+            }
+            _state.value.session?.let { s ->
+                viewModelScope.launch { firebaseRepo.recordHistory(s, track) }
+            }
+            return
+        }
+
         val localDownloaded = downloader.isDownloaded(track.id)
         val sourceToPlay = when {
             localDownloaded -> downloader.fileFor(track.id).absolutePath
             else -> track.streamUrl
         }
-        val recent = (listOf(track) + _state.value.recentlyPlayed.filterNot { it.id == track.id }).take(30)
-        saveTracksList("recent_tracks_json", recent)
 
         _state.update {
             it.copy(
@@ -487,9 +514,14 @@ class MishraaViewModel(application: Application) : AndroidViewModel(application)
 
     fun togglePlayPause() {
         val st = _state.value
-        if (st.currentTrack == null) {
-            val first = st.audiusTrending.firstOrNull() ?: st.sriLankaTop.firstOrNull()
-            if (first != null) playTrack(first, st.audiusTrending)
+        val cur = st.currentTrack
+        if (cur == null) {
+            val first = st.ytMusicDiscover.firstOrNull() ?: st.audiusTrending.firstOrNull() ?: st.sriLankaTop.firstOrNull()
+            if (first != null) playTrack(first, st.ytMusicDiscover.ifEmpty { st.audiusTrending })
+            return
+        }
+        if (cur.source == "ytmusic") {
+            _state.update { it.copy(nowPlayingOpen = true) }
             return
         }
         if (audio.isMainPlaying()) {

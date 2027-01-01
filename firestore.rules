@@ -34,8 +34,8 @@ service cloud.firestore {
     //   - artist: string (required, 1..200 chars)
     //   - album: string (optional, 0..200 chars)
     //   - genre: string (optional, 0..80 chars)
-    //   - source: string (required, enum: 'audius' | 'itunes' | 'local' | 'custom')
-    //   - streamUrl: string (optional, 0..1000 chars, safe media URL or path)
+    //   - source: string (required, enum: 'audius' | 'itunes' | 'local' | 'custom' | 'ytmusic')
+    //   - streamUrl: string (optional, 0..1000 chars, safe media URL/path, or 11-char YouTube video ID when source == 'ytmusic')
     //   - artworkUrl: string (optional, 0..1000 chars, safe media URL or path)
     //   - duration: number (optional, 0..36000 seconds)
     //   - downloadable: bool (optional)
@@ -135,6 +135,16 @@ service cloud.firestore {
          isValidMediaUrl(data[field]));
     }
 
+    // Allows a safe media URL/path or, specifically for 'ytmusic' tracks,
+    // a plain 11-character YouTube video ID.
+    function isValidStreamUrl(data) {
+      return !('streamUrl' in data) ||
+        isValidOptionalMediaUrl(data, 'streamUrl', 1000) ||
+        (data.source == 'ytmusic' &&
+         data.streamUrl is string &&
+         data.streamUrl.matches("^[A-Za-z0-9_-]{11}$"));
+    }
+
     // Firestore CEL cannot loop over lists; spot-check head and tail items
     // in O(1) while enforcing the 500-item bound.
     function isValidTrackIdList(trackIds) {
@@ -180,8 +190,8 @@ service cloud.firestore {
         isValidOptionalString(data, 'album', 0, 200) &&
         isValidOptionalString(data, 'genre', 0, 80) &&
         data.source is string &&
-        data.source in ['audius', 'itunes', 'local', 'custom'] &&
-        isValidOptionalMediaUrl(data, 'streamUrl', 1000) &&
+        data.source in ['audius', 'itunes', 'local', 'custom', 'ytmusic'] &&
+        isValidStreamUrl(data) &&
         isValidOptionalMediaUrl(data, 'artworkUrl', 1000) &&
         (!('duration' in data) ||
           (data.duration is number &&

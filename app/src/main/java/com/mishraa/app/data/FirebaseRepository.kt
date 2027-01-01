@@ -248,7 +248,7 @@ class FirebaseRepository {
                     .put("artist", strVal(t.artist.take(200)))
                     .put("album", strVal(t.album.take(200)))
                     .put("genre", strVal(t.genre.take(80)))
-                    .put("source", strVal(if (t.source in listOf("audius", "itunes", "local", "custom")) t.source else "custom"))
+                    .put("source", strVal(if (t.source in listOf("audius", "itunes", "local", "custom", "ytmusic")) t.source else "custom"))
                     .put("streamUrl", strVal(t.streamUrl.take(1000)))
                     .put("artworkUrl", strVal(t.artworkUrl.take(1000)))
                     .put("duration", intVal(t.durationSec.coerceIn(0, 36000)))

@@ -97,6 +97,7 @@ import com.mishraa.app.model.RepeatMode
 import com.mishraa.app.model.Track
 import com.mishraa.app.ui.MishraaUiState
 import com.mishraa.app.ui.components.MishraaArtwork
+import com.mishraa.app.ui.components.YouTubeEmbedPlayer
 import com.mishraa.app.ui.components.TrackRow
 import com.mishraa.app.ui.components.formatTime
 import com.mishraa.app.ui.components.parseHexColor
@@ -203,11 +204,12 @@ fun HomeScreen(
 
         // Genre Chips
         item {
+            val ytmGenres = listOf("All", "Sinhala", "Hindi", "Tamil", "English", "Rap/EDM", "Acoustic")
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                genres.forEach { g ->
+                ytmGenres.forEach { g ->
                     val sel = g == state.selectedGenre
                     FilterChip(
                         selected = sel,
@@ -219,6 +221,32 @@ fun HomeScreen(
                             containerColor = MishraaColors.BgElevated,
                             labelColor = MishraaColors.TextSecondary
                         )
+                    )
+                }
+            }
+        }
+
+        // YouTube Music Full Songs (no API key — powered by InnerTube WEB_REMIX + official embed player)
+        if (state.ytMusicDiscover.isNotEmpty()) {
+            item {
+                SectionHeader(
+                    "▶ YouTube Music • Full Songs",
+                    "Live ${state.selectedGenre} hits — plays full inside Mishraa (zero API key!)"
+                )
+            }
+            items(state.ytMusicDiscover.take(8), key = { it.id }) { t ->
+                Box(modifier = Modifier.padding(horizontal = 8.dp)) {
+                    TrackRow(
+                        track = t,
+                        isCurrent = state.currentTrack?.id == t.id,
+                        isPlaying = state.isPlaying && state.currentTrack?.id == t.id,
+                        isLiked = likedIds.contains(t.id),
+                        isDownloaded = false,
+                        downloadProgress = null,
+                        onPlay = { onPlay(t, state.ytMusicDiscover) },
+                        onLike = { onLike(t) },
+                        onDownload = {},
+                        onAddPlaylist = { onAddPlaylist(t) }
                     )
                 }
             }
@@ -918,6 +946,7 @@ fun NowPlayingSheet(
                     Text(
                         when {
                             downloaded -> "Offline Vault"
+                            t.source == "ytmusic" -> "YouTube Music Full Song"
                             t.source == "audius" -> "Mishraa Full Stream"
                             t.source == "local" -> "Local Audio"
                             else -> "30s Live Preview"
@@ -936,21 +965,25 @@ fun NowPlayingSheet(
                 }
             }
 
-            // Artwork
+            // Official YouTube IFrame Player for ytmusic tracks, HD Artwork for all other tracks
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                MishraaArtwork(
-                    track = t,
-                    size = 285.dp,
-                    cornerRadius = 28.dp,
-                    modifier = Modifier.aspectRatio(1f)
-                )
+                if (t.source == "ytmusic") {
+                    YouTubeEmbedPlayer(videoId = t.streamUrl)
+                } else {
+                    MishraaArtwork(
+                        track = t,
+                        size = 285.dp,
+                        cornerRadius = 28.dp,
+                        modifier = Modifier.aspectRatio(1f)
+                    )
+                }
             }
 
             // Info + Controls
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(t.title, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(t.title, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(t.artist, color = MishraaColors.TextSecondary, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     IconButton(onClick = { onLike(t) }) {
@@ -963,18 +996,26 @@ fun NowPlayingSheet(
                     }
                 }
 
-                Column {
-                    val dur = state.durationMs.coerceAtLeast(1000)
-                    Slider(
-                        value = state.positionMs.coerceIn(0, dur).toFloat(),
-                        onValueChange = { onSeek(it.toInt()) },
-                        valueRange = 0f..dur.toFloat(),
-                        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = accent.primary)
-                    )
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(formatTime(state.positionMs), color = MishraaColors.TextSecondary, fontSize = 11.sp)
-                        Text(formatTime(dur), color = MishraaColors.TextSecondary, fontSize = 11.sp)
+                if (t.source != "ytmusic") {
+                    Column {
+                        val dur = state.durationMs.coerceAtLeast(1000)
+                        Slider(
+                            value = state.positionMs.coerceIn(0, dur).toFloat(),
+                            onValueChange = { onSeek(it.toInt()) },
+                            valueRange = 0f..dur.toFloat(),
+                            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = accent.primary)
+                        )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(formatTime(state.positionMs), color = MishraaColors.TextSecondary, fontSize = 11.sp)
+                            Text(formatTime(dur), color = MishraaColors.TextSecondary, fontSize = 11.sp)
+                        }
                     }
+                } else {
+                    Text(
+                        "Use the YouTube player controls above to seek/pause. If a video blocks embedding, tap 'Full Song' below!",
+                        color = MishraaColors.TextMuted,
+                        fontSize = 11.sp
+                    )
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -1022,15 +1063,18 @@ fun NowPlayingSheet(
                             Text("Mix/EQ", color = MishraaColors.TextSecondary, fontSize = 10.sp)
                         }
                     }
-                    if (t.isPreview) {
+                    if (t.isPreview || t.source == "ytmusic") {
                         TextButton(onClick = {
-                            val q = Uri.encode("${t.title} ${t.artist}")
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/search?q=$q"))
-                            runCatching { ctx.startActivity(intent) }
+                            val targetUrl = if (t.source == "ytmusic") {
+                                "https://music.youtube.com/watch?v=${Uri.encode(t.streamUrl)}"
+                            } else {
+                                "https://music.youtube.com/search?q=${Uri.encode("${t.title} ${t.artist}")}"
+                            }
+                            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))) }
                         }) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(Icons.Rounded.OpenInNew, contentDescription = null, tint = accent.primary, modifier = Modifier.size(20.dp))
-                                Text("Full Song", color = accent.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("YT Music", color = accent.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

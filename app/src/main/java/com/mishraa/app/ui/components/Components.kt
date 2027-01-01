@@ -191,6 +191,7 @@ fun TrackRow(
                 )
                 val badgeText = when {
                     isDownloaded -> "OFFLINE"
+                    track.source == "ytmusic" -> "YT FULL"
                     track.source == "audius" -> "FULL"
                     track.source == "local" -> "LOCAL"
                     else -> "30s"
@@ -199,7 +200,11 @@ fun TrackRow(
                     badgeText,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (isDownloaded || track.source == "audius") MishraaColors.Success else MishraaColors.TextMuted,
+                    color = when {
+                        isDownloaded || track.source == "audius" -> MishraaColors.Success
+                        track.source == "ytmusic" -> accent.primary
+                        else -> MishraaColors.TextMuted
+                    },
                     modifier = Modifier
                         .clip(RoundedCornerShape(4.dp))
                         .background(Color.White.copy(alpha = 0.08f))

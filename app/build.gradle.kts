@@ -17,8 +17,8 @@ android {
         applicationId = "com.mishraa.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 10001
-        versionName = "1.0.1"
+        versionCode = 10100
+        versionName = "1.1.0"
 
         vectorDrawables {
             useSupportLibrary = true
