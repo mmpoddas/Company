@@ -1,7 +1,7 @@
 {
-  "versionCode": 20200,
-  "versionName": "2.2.0",
-  "apkUrl": "https://github.com/mmpoddas/Company/releases/download/v2.2.0/mishraa-v2.2.0.apk",
+  "versionCode": 20201,
+  "versionName": "2.2.1",
+  "apkUrl": "https://github.com/mmpoddas/Company/releases/download/v2.2.1/mishraa-v2.2.1.apk",
   "publishedAt": "2027-01-01",
-  "notes": "Mishraa v2.2.0 (Hybrid Player + Audius HD MP3 + Google YouTube Sync!): Guaranteed playback with automatic Official YouTube Player fallback whenever YouTube blocks raw extraction (403/LOGIN_REQUIRED/Source error), zero-403 Audius HD MP3 streaming & offline downloads, plus official Google Sign-In (youtube.readonly) to sync your YouTube Music playlists & liked videos!"
+  "notes": "Mishraa v2.2.1: Google Sign-In YouTube Sync is LIVE! Configured ms-dev-os-2026 Web OAuth serverClientId for Android google_sign_in v7 so users can connect their Google account & sync YouTube Music playlists and liked videos right inside Mishraa!"
 }

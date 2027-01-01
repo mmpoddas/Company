@@ -47,7 +47,9 @@ class GoogleYouTubeService {
 
   Future<void> _ensureInit() async {
     if (_initialized) return;
-    await GoogleSignIn.instance.initialize();
+    await GoogleSignIn.instance.initialize(
+      serverClientId: AppConstants.googleWebClientId,
+    );
     _initialized = true;
   }
 

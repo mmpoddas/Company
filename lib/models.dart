@@ -3,12 +3,15 @@ import 'package:flutter/material.dart';
 class AppConstants {
   static const String appName = 'Mishraa';
   static const String packageName = 'com.mishraa.app';
-  static const String versionName = '2.2.0';
-  static const int versionCode = 20200;
+  static const String versionName = '2.2.1';
+  static const int versionCode = 20201;
 
   // Public Firebase Web App client config for ms-dev-os-2026 (NOT a secret — enforced by firestore.rules)
   static const String firebaseProjectId = 'ms-dev-os-2026';
   static const String firebaseApiKey = 'AIzaSyBYsfpS8eqYZx9LnMVymVvPuE86gsQSOdY';
+
+  // Public Google Web OAuth Client ID for ms-dev-os-2026 (required as serverClientId on Android google_sign_in v7)
+  static const String googleWebClientId = '32421828996-64ksi7ms9m9a3s4tvka6nd26ui7p8ooc.apps.googleusercontent.com';
 
   // Canonical GitHub Auto-Updater targets
   static const String releasesApiUrl = 'https://api.github.com/repos/mmpoddas/Company/releases/latest';
