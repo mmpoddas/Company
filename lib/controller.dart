@@ -444,8 +444,10 @@ class MishraaController extends ChangeNotifier {
       } else if (track.source == 'local') {
         await mainPlayer.setFilePath(track.streamRef);
       } else {
-        final streamUrl = await ytService.getAudioStreamUrl(track.streamRef);
-        await mainPlayer.setUrl(streamUrl);
+        final stream = await ytService.resolveAudioStream(track.streamRef);
+        await mainPlayer.setAudioSource(
+          AudioSource.uri(Uri.parse(stream.url), headers: stream.headers),
+        );
       }
       await mainPlayer.setSpeed(speed);
       _applyVolumes();
@@ -453,7 +455,8 @@ class MishraaController extends ChangeNotifier {
     } catch (e) {
       buffering = false;
       isPlaying = false;
-      showToastMsg('⚠ Audio error: $e');
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      showToastMsg('⚠ $msg');
       notifyListeners();
     }
   }
@@ -564,14 +567,16 @@ class MishraaController extends ChangeNotifier {
       if (await offline.exists() && await offline.length() > 10000) {
         await deckBPlayer.setFilePath(offline.path);
       } else {
-        final url = await ytService.getAudioStreamUrl(track.streamRef);
-        await deckBPlayer.setUrl(url);
+        final stream = await ytService.resolveAudioStream(track.streamRef);
+        await deckBPlayer.setAudioSource(
+          AudioSource.uri(Uri.parse(stream.url), headers: stream.headers),
+        );
       }
       _applyVolumes();
       await deckBPlayer.play();
       showToastMsg('Deck B ready: ${track.title}');
     } catch (e) {
-      showToastMsg('Deck B error: $e');
+      showToastMsg('Deck B error: ${e.toString().replaceFirst('Exception: ', '')}');
     }
   }
 

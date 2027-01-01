@@ -6,14 +6,25 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
 import '../models.dart';
 
+class ResolvedAudioStream {
+  const ResolvedAudioStream({
+    required this.url,
+    required this.headers,
+    required this.totalBytes,
+  });
+
+  final String url;
+  final Map<String, String> headers;
+  final int totalBytes;
+}
+
 /// Hybrid Music Engine:
 /// - Uses Official YouTube Data API v3 when the user provides their own phone-local API key
 ///   (fast search + 1-unit Sri Lanka Trending Music chart).
 /// - Automatically falls back to youtube_explode_dart when no key is set or quota is exhausted.
-/// - Always uses youtube_explode_dart for audio-only stream resolution & offline M4A downloads.
+/// - Uses hardened multi-client audio-only stream resolution with Range 200/206 verification.
 class MishraaYouTubeService {
   final YoutubeExplode _yt = YoutubeExplode();
-  final Map<String, ({String url, DateTime expiresAt})> _urlCache = {};
 
   static const String _ytApiBase = 'https://www.googleapis.com/youtube/v3';
 
@@ -208,22 +219,254 @@ class MishraaYouTubeService {
     return tracks;
   }
 
+  final Map<String, ({ResolvedAudioStream stream, DateTime expiresAt})> _streamCache = {};
+
+  static bool isValidStreamUri(String raw) {
+    if (raw.trim().isEmpty) return false;
+    final uri = Uri.tryParse(raw.trim());
+    return uri != null &&
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.hasAuthority &&
+        uri.host.isNotEmpty;
+  }
+
+  Future<bool> _probeStream(String url, Map<String, String> headers) async {
+    if (!isValidStreamUri(url)) return false;
+    try {
+      final req = http.Request('GET', Uri.parse(url));
+      req.headers.addAll(headers);
+      req.headers['Range'] = 'bytes=0-1023';
+      final client = http.Client();
+      try {
+        final streamed = await client.send(req).timeout(const Duration(seconds: 7));
+        // Drain/abort body immediately so we don't keep the socket open
+        final ok = streamed.statusCode == 200 || streamed.statusCode == 206;
+        return ok;
+      } finally {
+        client.close();
+      }
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<ResolvedAudioStream?> _resolveViaInnerTube(String videoId) async {
+    final clients = [
+      (
+        name: 'ANDROID_SDKLESS',
+        url: 'https://www.youtube.com/youtubei/v1/player?prettyPrint=false',
+        ua: 'com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip',
+        payload: {
+          'context': {
+            'client': {
+              'clientName': 'ANDROID',
+              'clientVersion': '20.10.38',
+              'userAgent': 'com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip',
+              'hl': 'en',
+              'gl': 'LK',
+              'timeZone': 'UTC',
+              'utcOffsetMinutes': 0,
+              'osName': 'Android',
+              'osVersion': '11',
+            },
+          },
+          'videoId': videoId,
+          'contentCheckOk': true,
+          'racyCheckOk': true,
+        },
+      ),
+      (
+        name: 'IOS',
+        url: YoutubeApiClient.ios.apiUrl,
+        ua: 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)',
+        payload: {
+          'context': {
+            'client': {
+              'clientName': 'IOS',
+              'clientVersion': '20.10.4',
+              'deviceMake': 'Apple',
+              'deviceModel': 'iPhone16,2',
+              'userAgent': 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)',
+              'hl': 'en',
+              'platform': 'MOBILE',
+              'osName': 'IOS',
+              'osVersion': '18.1.0.22B83',
+              'timeZone': 'UTC',
+              'gl': 'LK',
+              'utcOffsetMinutes': 0,
+            },
+          },
+          'videoId': videoId,
+          'contentCheckOk': true,
+          'racyCheckOk': true,
+        },
+      ),
+      (
+        name: 'ANDROID_VR',
+        url: 'https://www.youtube.com/youtubei/v1/player?prettyPrint=false',
+        ua: 'com.google.android.apps.youtube.vr.oculus/1.56.21 (Linux; U; Android 12) gzip',
+        payload: {
+          'context': {
+            'client': {
+              'clientName': 'ANDROID_VR',
+              'clientVersion': '1.56.21',
+              'deviceModel': 'Quest 3',
+              'osVersion': '12',
+              'osName': 'Android',
+              'androidSdkVersion': '32',
+              'hl': 'en',
+              'gl': 'LK',
+              'timeZone': 'UTC',
+              'utcOffsetMinutes': 0,
+            },
+          },
+          'videoId': videoId,
+          'contentCheckOk': true,
+          'racyCheckOk': true,
+        },
+      ),
+      (
+        name: 'ANDROID',
+        url: 'https://www.youtube.com/youtubei/v1/player?prettyPrint=false',
+        ua: 'com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip',
+        payload: {
+          'context': {
+            'client': {
+              'clientName': 'ANDROID',
+              'clientVersion': '20.10.38',
+              'androidSdkVersion': 30,
+              'userAgent': 'com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip',
+              'hl': 'en',
+              'gl': 'LK',
+              'timeZone': 'UTC',
+              'utcOffsetMinutes': 0,
+              'osName': 'Android',
+              'osVersion': '11',
+            },
+          },
+          'videoId': videoId,
+          'contentCheckOk': true,
+          'racyCheckOk': true,
+        },
+      ),
+    ];
+
+    for (final c in clients) {
+      try {
+        final resp = await http
+            .post(
+              Uri.parse(c.url),
+              headers: {
+                'Content-Type': 'application/json',
+                'User-Agent': c.ua,
+              },
+              body: jsonEncode(c.payload),
+            )
+            .timeout(const Duration(seconds: 9));
+        if (resp.statusCode != 200) continue;
+        final obj = jsonDecode(resp.body) as Map<String, dynamic>;
+        final adaptive = (obj['streamingData']?['adaptiveFormats'] as List?) ?? const [];
+        final audioFormats = adaptive
+            .whereType<Map<String, dynamic>>()
+            .where((f) {
+              final mime = (f['mimeType'] ?? '').toString();
+              final url = (f['url'] ?? '').toString();
+              return mime.startsWith('audio/') && isValidStreamUri(url);
+            })
+            .toList();
+        if (audioFormats.isEmpty) continue;
+
+        audioFormats.sort((a, b) {
+          final aMp4 = (a['mimeType'] ?? '').toString().contains('mp4') ? 1 : 0;
+          final bMp4 = (b['mimeType'] ?? '').toString().contains('mp4') ? 1 : 0;
+          if (aMp4 != bMp4) return bMp4.compareTo(aMp4);
+          final aBps = (a['bitrate'] as num?)?.toInt() ?? 0;
+          final bBps = (b['bitrate'] as num?)?.toInt() ?? 0;
+          return bBps.compareTo(aBps);
+        });
+
+        final headers = {'User-Agent': c.ua};
+        for (final f in audioFormats.take(2)) {
+          final url = f['url'].toString();
+          final len = int.tryParse((f['contentLength'] ?? '0').toString()) ?? 0;
+          if (await _probeStream(url, headers)) {
+            return ResolvedAudioStream(url: url, headers: headers, totalBytes: len);
+          }
+        }
+      } catch (_) {
+        // Try next InnerTube client
+      }
+    }
+    return null;
+  }
+
+  Future<ResolvedAudioStream> resolveAudioStream(String videoId, {bool bypassCache = false}) async {
+    if (!bypassCache) {
+      final cached = _streamCache[videoId];
+      if (cached != null && DateTime.now().isBefore(cached.expiresAt)) {
+        return cached.stream;
+      }
+    }
+
+    // 1. Direct InnerTube audio-only extraction (avoids youtube_explode_dart 3.1.0 HEAD bug on 4K video & empty TV URI)
+    final direct = await _resolveViaInnerTube(videoId);
+    if (direct != null) {
+      _streamCache[videoId] = (
+        stream: direct,
+        expiresAt: DateTime.now().add(const Duration(minutes: 40)),
+      );
+      return direct;
+    }
+
+    // 2. Safe youtube_explode_dart fallback (never uses ciphered TV client)
+    final ytClientsToTry = [
+      YoutubeApiClient.androidSdkless,
+      YoutubeApiClient.ios,
+      YoutubeApiClient.androidVr,
+    ];
+    for (final client in ytClientsToTry) {
+      try {
+        final manifest = await _yt.videos.streamsClient.getManifest(
+          videoId,
+          ytClients: [client],
+          requireWatchPage: false,
+        );
+        final valid = manifest.audioOnly
+            .where((s) => isValidStreamUri(s.url.toString()))
+            .toList();
+        if (valid.isEmpty) continue;
+        final m4a = valid.where((s) => s.codec.mimeType.contains('mp4')).toList();
+        final sorted = (m4a.isNotEmpty ? m4a : valid)
+          ..sort((a, b) => b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond));
+        final chosen = sorted.first;
+        final ua = client.payload['context']?['client']?['userAgent']?.toString();
+        final headers = ua != null && ua.isNotEmpty ? {'User-Agent': ua} : const <String, String>{};
+        final urlStr = chosen.url.toString();
+        if (await _probeStream(urlStr, headers)) {
+          final resolved = ResolvedAudioStream(
+            url: urlStr,
+            headers: headers,
+            totalBytes: chosen.size.totalBytes,
+          );
+          _streamCache[videoId] = (
+            stream: resolved,
+            expiresAt: DateTime.now().add(const Duration(minutes: 40)),
+          );
+          return resolved;
+        }
+      } catch (_) {
+        // Continue to next client
+      }
+    }
+
+    throw Exception(
+      'YouTube මෙම track එකට direct audio block කළා (403/Restricted). වෙන Lyric/Audio version එකක් try කරන්න.',
+    );
+  }
+
   Future<String> getAudioStreamUrl(String videoId) async {
-    final cached = _urlCache[videoId];
-    if (cached != null && DateTime.now().isBefore(cached.expiresAt)) {
-      return cached.url;
-    }
-    final manifest = await _yt.videos.streamsClient.getManifest(videoId);
-    final audioOnly = manifest.audioOnly;
-    if (audioOnly.isEmpty) {
-      throw Exception('No audio stream found for this track.');
-    }
-    final m4aList = audioOnly.where((s) => s.codec.mimeType.contains('mp4')).toList();
-    final best = (m4aList.isNotEmpty ? m4aList : audioOnly.toList())
-      ..sort((a, b) => b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond));
-    final url = best.first.url.toString();
-    _urlCache[videoId] = (url: url, expiresAt: DateTime.now().add(const Duration(minutes: 45)));
-    return url;
+    final s = await resolveAudioStream(videoId);
+    return s.url;
   }
 
   Future<File> downloadAudioFile({
@@ -231,32 +474,33 @@ class MishraaYouTubeService {
     required File destination,
     required void Function(double progress) onProgress,
   }) async {
-    final manifest = await _yt.videos.streamsClient.getManifest(videoId);
-    final audioOnly = manifest.audioOnly;
-    if (audioOnly.isEmpty) {
-      throw Exception('No downloadable audio stream available.');
-    }
-    final m4aList = audioOnly.where((s) => s.codec.mimeType.contains('mp4')).toList();
-    final streamInfo = (m4aList.isNotEmpty ? m4aList : audioOnly.toList())
-      ..sort((a, b) => b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond));
-    final chosen = streamInfo.first;
-    final totalBytes = chosen.size.totalBytes;
+    final resolved = await resolveAudioStream(videoId, bypassCache: true);
+    final totalBytes = resolved.totalBytes;
 
     final tmp = File('${destination.path}.part');
     if (await tmp.exists()) await tmp.delete();
+    final client = http.Client();
     final sink = tmp.openWrite();
     var received = 0;
     try {
-      await for (final chunk in _yt.videos.streamsClient.get(chosen)) {
+      final req = http.Request('GET', Uri.parse(resolved.url));
+      req.headers.addAll(resolved.headers);
+      final resp = await client.send(req).timeout(const Duration(seconds: 20));
+      if (resp.statusCode != 200 && resp.statusCode != 206) {
+        throw Exception('Audio download rejected (HTTP ${resp.statusCode}).');
+      }
+      final effectiveTotal = totalBytes > 0 ? totalBytes : (resp.contentLength ?? 0);
+      await for (final chunk in resp.stream) {
         sink.add(chunk);
         received += chunk.length;
-        if (totalBytes > 0) {
-          onProgress((received / totalBytes).clamp(0.0, 1.0));
+        if (effectiveTotal > 0) {
+          onProgress((received / effectiveTotal).clamp(0.0, 1.0));
         }
       }
       await sink.flush();
     } finally {
       await sink.close();
+      client.close();
     }
     if (await destination.exists()) await destination.delete();
     await tmp.rename(destination.path);

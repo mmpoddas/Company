@@ -1,7 +1,7 @@
 {
-  "versionCode": 20001,
-  "versionName": "2.0.1",
-  "apkUrl": "https://github.com/mmpoddas/Company/releases/download/v2.0.1/mishraa-v2.0.1.apk",
+  "versionCode": 20002,
+  "versionName": "2.0.2",
+  "apkUrl": "https://github.com/mmpoddas/Company/releases/download/v2.0.2/mishraa-v2.0.2.apk",
   "publishedAt": "2027-01-01",
-  "notes": "Mishraa v2.0.1: Official YouTube Data API v3 phone-local key support! Enter your own key inside Profile → YouTube Data API v3 Key with Test Key, Save & Clear controls for 1-unit Sri Lanka Trending Music & fast search (auto-fallback to youtube_explode_dart). Key stays ONLY on your device."
+  "notes": "Mishraa v2.0.2: Fixed 'No host specified in URI' playback crash! Hardened multi-client direct audio-only resolver (ANDROID_SDKLESS → IOS → ANDROID_VR → ANDROID) with matching User-Agent headers & Range 200/206 verification for both streaming and offline downloads. Never falls back to broken ciphered TV client."
 }
