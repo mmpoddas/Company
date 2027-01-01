@@ -19,23 +19,35 @@ class YouTubeLibraryPlaylist {
   final List<MishraaTrack> tracks;
 }
 
+class YouTubeSuspendedException implements Exception {
+  const YouTubeSuspendedException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
 class YouTubeSyncResult {
   const YouTubeSyncResult({
     required this.accountEmail,
     required this.accountName,
     required this.likedTracks,
     required this.playlists,
+    this.idToken = '',
+    this.photoUrl = '',
+    this.syncWarning = '',
   });
 
   final String accountEmail;
   final String accountName;
   final List<MishraaTrack> likedTracks;
   final List<YouTubeLibraryPlaylist> playlists;
+  final String idToken;
+  final String photoUrl;
+  final String syncWarning;
 }
 
-/// Official Google OAuth (youtube.readonly) integration to sync a user's
-/// YouTube / YouTube Music liked videos and playlists into Mishraa.
-/// Note: OAuth never returns raw audio URLs or API keys — playback uses the Hybrid Player.
+/// Official Google OAuth (youtube.readonly) integration to verify active YouTube status,
+/// link a Firebase account, and sync liked videos & playlists per user.
 class GoogleYouTubeService {
   static const List<String> _scopes = ['https://www.googleapis.com/auth/youtube.readonly'];
   static const String _ytApiBase = 'https://www.googleapis.com/youtube/v3';
@@ -79,6 +91,35 @@ class GoogleYouTubeService {
     return h * 3600 + min * 60 + sec;
   }
 
+  bool _isSuspendedApiError(int statusCode, String body) {
+    if (statusCode != 401 && statusCode != 403) return false;
+    try {
+      final obj = jsonDecode(body);
+      final err = obj is Map ? obj['error'] : null;
+      if (err is! Map) return false;
+      final msg = (err['message'] ?? '').toString().toLowerCase();
+      final errors = (err['errors'] as List?) ?? const [];
+      for (final e in errors) {
+        if (e is! Map) continue;
+        final reason = (e['reason'] ?? '').toString();
+        if (reason == 'accountSuspended' ||
+            reason == 'channelSuspended' ||
+            reason == 'channelClosed' ||
+            reason == 'userForbidden') {
+          return true;
+        }
+      }
+      if (msg.contains('suspended') || msg.contains('terminated') || msg.contains('banned')) {
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  static bool isSuspendedResponse(int statusCode, String body) {
+    return GoogleYouTubeService()._isSuspendedApiError(statusCode, body);
+  }
+
   Future<YouTubeSyncResult> signInAndSync() async {
     await _ensureInit();
     final account = await GoogleSignIn.instance.authenticate(scopeHint: _scopes);
@@ -94,6 +135,8 @@ class GoogleYouTubeService {
       if (account == null) return null;
       _account = account;
       return await _fetchLibrary(account);
+    } on YouTubeSuspendedException {
+      rethrow;
     } catch (_) {
       return null;
     }
@@ -110,16 +153,55 @@ class GoogleYouTubeService {
 
   Future<void> signOut() async {
     await _ensureInit();
-    await GoogleSignIn.instance.signOut();
     _account = null;
+    try {
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {}
+  }
+
+  Future<void> disconnect() async {
+    await _ensureInit();
+    _account = null;
+    try {
+      await GoogleSignIn.instance.disconnect();
+    } catch (_) {
+      try {
+        await GoogleSignIn.instance.signOut();
+      } catch (_) {}
+    }
   }
 
   Future<YouTubeSyncResult> _fetchLibrary(GoogleSignInAccount account) async {
+    final idToken = account.authentication.idToken ?? '';
+    final photoUrl = account.photoUrl ?? '';
+    String warning = '';
+    final liked = <MishraaTrack>[];
+    final playlists = <YouTubeLibraryPlaylist>[];
+
     final authz = await account.authorizationClient.authorizeScopes(_scopes);
     final headers = {'Authorization': 'Bearer ${authz.accessToken}'};
 
+    // 0. Check YouTube channel status — block ONLY suspended/terminated YouTube accounts.
+    try {
+      final chResp = await http
+          .get(
+            Uri.parse('$_ytApiBase/channels?part=id,status&mine=true'),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 10));
+      if (_isSuspendedApiError(chResp.statusCode, chResp.body)) {
+        await disconnect();
+        throw const YouTubeSuspendedException(
+          'මෙම Google/YouTube account එක suspended කරලා තියෙනවා. වෙන active Google account එකකින් log වෙන්න.',
+        );
+      }
+    } on YouTubeSuspendedException {
+      rethrow;
+    } catch (_) {
+      // Network hiccup during channel check — continue gracefully
+    }
+
     // 1. Liked Videos
-    final liked = <MishraaTrack>[];
     final likedResp = await http
         .get(
           Uri.parse('$_ytApiBase/videos?part=snippet,contentDetails&myRating=like&maxResults=25'),
@@ -153,13 +235,17 @@ class GoogleYouTubeService {
           ),
         );
       }
+    } else if (_isSuspendedApiError(likedResp.statusCode, likedResp.body)) {
+      await disconnect();
+      throw const YouTubeSuspendedException(
+        'මෙම Google/YouTube account එක suspended කරලා තියෙනවා. වෙන active Google account එකකින් log වෙන්න.',
+      );
     } else if (likedResp.statusCode == 403 || likedResp.statusCode == 401) {
-      final errMsg = _extractApiError(likedResp.body);
-      throw Exception('YouTube API access denied (${likedResp.statusCode}): $errMsg');
+      // Do NOT block non-suspended Google accounts (e.g. no YT channel yet or API quota/setup note)
+      warning = _extractApiError(likedResp.body);
     }
 
     // 2. User Playlists (first 8 playlists, up to 25 items each)
-    final playlists = <YouTubeLibraryPlaylist>[];
     final plResp = await http
         .get(
           Uri.parse('$_ytApiBase/playlists?part=snippet,contentDetails&mine=true&maxResults=8'),
@@ -185,6 +271,11 @@ class GoogleYouTubeService {
           ),
         );
       }
+    } else if (_isSuspendedApiError(plResp.statusCode, plResp.body)) {
+      await disconnect();
+      throw const YouTubeSuspendedException(
+        'මෙම Google/YouTube account එක suspended කරලා තියෙනවා. වෙන active Google account එකකින් log වෙන්න.',
+      );
     }
 
     return YouTubeSyncResult(
@@ -192,6 +283,9 @@ class GoogleYouTubeService {
       accountName: account.displayName ?? account.email.split('@').first,
       likedTracks: liked,
       playlists: playlists,
+      idToken: idToken,
+      photoUrl: photoUrl,
+      syncWarning: warning,
     );
   }
 

@@ -41,8 +41,10 @@ class MishraaController extends ChangeNotifier {
   final Map<String, MishraaTrack> _known = {};
 
   AppThemeOption theme = AppThemeOption.crimson;
-  int selectedTab = 0; // 0 Home, 1 Search, 2 Mix, 3 Library, 4 Profile
+  int selectedTab = 0; // 0 Home, 1 Search, 2 Library, 3 Profile
   bool showAuthScreen = true;
+  bool needsGoogleLink = false;
+  String googleLinkMessage = '';
   bool guestMode = false;
   UserSession? session;
   bool authBusy = false;
@@ -239,32 +241,67 @@ class MishraaController extends ChangeNotifier {
     });
   }
 
-  void _restoreState() {
-    theme = AppThemeOption.fromKey(_prefs.getString('theme'));
-    guestMode = _prefs.getBool('guest_mode') ?? true;
-    final uid = _prefs.getString('auth_uid');
-    final email = _prefs.getString('auth_email');
-    final name = _prefs.getString('auth_name');
-    final idTok = _prefs.getString('auth_id_token');
-    final refTok = _prefs.getString('auth_refresh_token');
-    if (uid != null && email != null && idTok != null && refTok != null) {
-      session = UserSession(uid: uid, email: email, displayName: name ?? email.split('@').first, idToken: idTok, refreshToken: refTok);
-      guestMode = false;
-    }
-    // Stay signed in by default — never block the user with a login wall on reopen
-    showAuthScreen = false;
+  // ---- Strict Per-User Storage Scoping ----
+  String _ukey(String base, [String? uidOverride]) {
+    final uid = uidOverride ?? session?.uid ?? '';
+    if (uid.isEmpty) return '';
+    final safe = uid.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    return 'u_${safe}_$base';
+  }
 
-    likedTracks = _loadTracks('liked_tracks');
-    recentTracks = _loadTracks('recent_tracks');
-    playlists = _loadPlaylists('playlists');
-    _restoreYouTubeSync();
-
-    customApiBaseUrl = _prefs.getString('custom_api_base') ?? '';
-    customApiKey = _prefs.getString('custom_api_key') ?? '';
-    if (customApiKey.trim().isNotEmpty) {
-      customApiOk = true;
-      customApiStatus = '✓ Saved on device — Official YouTube Data API v3 enabled.';
+  void _clearInMemoryUserData({bool stopAudio = true}) {
+    _autoMixTimer?.cancel();
+    autoMixRunning = false;
+    _smartMixTriggeredForCurrent = false;
+    _prefetchedNextId = null;
+    if (stopAudio) {
+      unawaited(mainPlayer.stop().catchError((_) => null));
+      unawaited(deckBPlayer.stop().catchError((_) => null));
+      unawaited(_mediaChannel.invokeMethod('dismiss').catchError((_) => null));
     }
+    _known.clear();
+    likedTracks = [];
+    recentTracks = [];
+    playlists = [];
+    ytSyncedEmail = '';
+    ytSyncedName = '';
+    ytSyncedLikes = [];
+    ytSyncedPlaylists = [];
+    ytSyncOk = false;
+    ytSyncStatus = '';
+    ytSyncBusy = false;
+    queue = [];
+    currentTrack = null;
+    deckATrack = null;
+    deckBTrack = null;
+    deckBPlaying = false;
+    isPlaying = false;
+    buffering = false;
+    streamCacheProgress = null;
+    position = Duration.zero;
+    positionNotifier.value = Duration.zero;
+    duration = Duration.zero;
+    lyricsText = '';
+    lyricsLoading = false;
+    downloadedIds = {};
+    downloadProgress = {};
+    offlineSizeMb = 0;
+    searchQuery = '';
+    searchResults = [];
+    activeArtistName = '';
+    artistTracks = [];
+    smartMixEnabled = false;
+    theme = AppThemeOption.crimson;
+    selectedTab = 0;
+  }
+
+  void _restoreUserScopedData(String uid) {
+    theme = AppThemeOption.fromKey(_prefs.getString(_ukey('theme', uid)));
+    likedTracks = _loadTracks(_ukey('liked_tracks', uid));
+    recentTracks = _loadTracks(_ukey('recent_tracks', uid));
+    playlists = _loadPlaylists(_ukey('playlists', uid));
+    _restoreYouTubeSync(uid);
+
     for (final t in [...likedTracks, ...recentTracks, ...ytSyncedLikes]) {
       _known[t.id] = t;
     }
@@ -274,17 +311,66 @@ class MishraaController extends ChangeNotifier {
       }
     }
     unawaited(_refreshOfflineCache());
-    if (session != null) {
+  }
+
+  void _restoreState() {
+    final uid = _prefs.getString('auth_uid');
+    final email = _prefs.getString('auth_email');
+    final name = _prefs.getString('auth_name');
+    final idTok = _prefs.getString('auth_id_token');
+    final refTok = _prefs.getString('auth_refresh_token');
+    final photoUrl = _prefs.getString('auth_photo_url') ?? '';
+    final provider = _prefs.getString('auth_provider') ?? 'password';
+    final googleLinkedStored = _prefs.getBool('auth_google_linked') ?? false;
+    final googleEmailStored = _prefs.getString('auth_google_email') ?? '';
+
+    _clearInMemoryUserData(stopAudio: false);
+    guestMode = false;
+
+    if (uid != null && uid.isNotEmpty && email != null && idTok != null && refTok != null) {
+      final userScopedLinked = _prefs.getBool(_ukey('google_linked', uid)) ?? false;
+      final effectiveLinked = provider == 'google' || googleLinkedStored || userScopedLinked;
+      final effectiveGoogleEmail = googleEmailStored.isNotEmpty
+          ? googleEmailStored
+          : (_prefs.getString(_ukey('google_email', uid)) ?? '');
+
+      session = UserSession(
+        uid: uid,
+        email: email,
+        displayName: (name != null && name.isNotEmpty) ? name : email.split('@').first,
+        idToken: idTok,
+        refreshToken: refTok,
+        photoUrl: photoUrl,
+        authProvider: provider,
+        googleLinked: effectiveLinked,
+        googleEmail: effectiveGoogleEmail,
+      );
+      showAuthScreen = false;
+      needsGoogleLink = !effectiveLinked;
+      _restoreUserScopedData(uid);
       unawaited(_syncFromCloud(session!));
+    } else {
+      session = null;
+      showAuthScreen = true;
+      needsGoogleLink = false;
     }
+
+    customApiBaseUrl = '';
+    customApiKey = '';
     notifyListeners();
   }
 
-  void _saveYouTubeSync() {
-    _prefs.setString('yt_synced_email', ytSyncedEmail);
-    _prefs.setString('yt_synced_name', ytSyncedName);
-    _prefs.setBool('yt_sync_ok', ytSyncOk);
-    _saveTracks('yt_synced_likes', ytSyncedLikes);
+  void _saveYouTubeSync([String? uidOverride]) {
+    final uid = uidOverride ?? session?.uid ?? '';
+    if (uid.isEmpty) return;
+    _prefs.setString(_ukey('yt_synced_email', uid), ytSyncedEmail);
+    _prefs.setString(_ukey('yt_synced_name', uid), ytSyncedName);
+    _prefs.setBool(_ukey('yt_sync_ok', uid), ytSyncOk);
+    if (ytSyncedEmail.isNotEmpty) {
+      _prefs.setBool(_ukey('google_linked', uid), true);
+      _prefs.setString(_ukey('google_email', uid), ytSyncedEmail);
+    }
+    _saveTracks(_ukey('yt_synced_likes', uid), ytSyncedLikes);
     final plData = ytSyncedPlaylists
         .map((p) => {
               'id': p.id,
@@ -293,16 +379,16 @@ class MishraaController extends ChangeNotifier {
               'tracks': p.tracks.map((t) => t.toJson()).toList(),
             })
         .toList();
-    _prefs.setString('yt_synced_playlists', jsonEncode(plData));
+    _prefs.setString(_ukey('yt_synced_playlists', uid), jsonEncode(plData));
   }
 
-  void _restoreYouTubeSync() {
-    ytSyncedEmail = _prefs.getString('yt_synced_email') ?? '';
-    ytSyncedName = _prefs.getString('yt_synced_name') ?? '';
-    ytSyncOk = _prefs.getBool('yt_sync_ok') ?? false;
-    ytSyncedLikes = _loadTracks('yt_synced_likes');
+  void _restoreYouTubeSync(String uid) {
+    ytSyncedEmail = _prefs.getString(_ukey('yt_synced_email', uid)) ?? '';
+    ytSyncedName = _prefs.getString(_ukey('yt_synced_name', uid)) ?? '';
+    ytSyncOk = _prefs.getBool(_ukey('yt_sync_ok', uid)) ?? false;
+    ytSyncedLikes = _loadTracks(_ukey('yt_synced_likes', uid));
     try {
-      final raw = _prefs.getString('yt_synced_playlists') ?? '[]';
+      final raw = _prefs.getString(_ukey('yt_synced_playlists', uid)) ?? '[]';
       final arr = jsonDecode(raw) as List;
       ytSyncedPlaylists = arr.map((e) {
         final m = Map<String, dynamic>.from(e as Map);
@@ -320,29 +406,44 @@ class MishraaController extends ChangeNotifier {
     }
     if (ytSyncedEmail.isNotEmpty) {
       ytSyncStatus = '✓ Signed in as $ytSyncedEmail (${ytSyncedLikes.length} likes, ${ytSyncedPlaylists.length} playlists)';
+    } else {
+      ytSyncStatus = '';
     }
   }
 
   Future<void> _silentRefreshYouTubeSync() async {
-    if (ytSyncedEmail.isEmpty) return;
-    final res = await googleYt.trySilentSignInAndSync();
-    if (res == null) return;
-    ytSyncedEmail = res.accountEmail;
-    ytSyncedName = res.accountName;
-    ytSyncedLikes = res.likedTracks;
-    ytSyncedPlaylists = res.playlists;
-    for (final t in res.likedTracks) {
-      _known[t.id] = t;
-    }
-    for (final pl in res.playlists) {
-      for (final t in pl.tracks) {
+    final activeUid = session?.uid;
+    if (activeUid == null || activeUid.isEmpty) return;
+    if (!(session?.googleLinked ?? false) && ytSyncedEmail.isEmpty) return;
+    try {
+      final res = await googleYt.trySilentSignInAndSync();
+      if (res == null || session?.uid != activeUid) return;
+      ytSyncedEmail = res.accountEmail;
+      ytSyncedName = res.accountName;
+      ytSyncedLikes = res.likedTracks;
+      ytSyncedPlaylists = res.playlists;
+      for (final t in res.likedTracks) {
         _known[t.id] = t;
       }
+      for (final pl in res.playlists) {
+        for (final t in pl.tracks) {
+          _known[t.id] = t;
+        }
+      }
+      ytSyncOk = true;
+      ytSyncStatus = res.syncWarning.isNotEmpty
+          ? '✓ Connected as ${res.accountEmail}'
+          : '✓ Synced ${res.likedTracks.length} likes & ${res.playlists.length} playlists!';
+      _saveYouTubeSync(activeUid);
+      notifyListeners();
+    } on YouTubeSuspendedException catch (e) {
+      if (session?.uid == activeUid) {
+        await signOut();
+        authMessage = e.message;
+        showToastMsg('⚠ Account suspended');
+        notifyListeners();
+      }
     }
-    ytSyncOk = true;
-    ytSyncStatus = '✓ Synced ${res.likedTracks.length} likes & ${res.playlists.length} playlists!';
-    _saveYouTubeSync();
-    notifyListeners();
   }
 
   Future<File> _tempStreamFile(String trackId) async {
@@ -353,9 +454,11 @@ class MishraaController extends ChangeNotifier {
     return File('${dir.path}/$safe.m4a');
   }
 
-  Future<Directory> _downloadsDir() async {
+  Future<Directory> _downloadsDir([String? uidOverride]) async {
     final base = await getApplicationDocumentsDirectory();
-    final dir = Directory('${base.path}/mishraa_downloads');
+    final uid = uidOverride ?? session?.uid ?? '';
+    final safeUid = uid.isEmpty ? 'guest' : 'u_${uid.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_')}';
+    final dir = Directory('${base.path}/mishraa_downloads/$safeUid');
     if (!await dir.exists()) await dir.create(recursive: true);
     return dir;
   }
@@ -367,7 +470,8 @@ class MishraaController extends ChangeNotifier {
   }
 
   Future<void> _refreshOfflineCache() async {
-    final dir = await _downloadsDir();
+    final expectedUid = session?.uid;
+    final dir = await _downloadsDir(expectedUid);
     final ids = <String>{};
     var totalBytes = 0;
     if (await dir.exists()) {
@@ -381,6 +485,7 @@ class MishraaController extends ChangeNotifier {
         }
       }
     }
+    if (session?.uid != expectedUid) return;
     downloadedIds = ids;
     offlineSizeMb = totalBytes / (1024 * 1024);
     notifyListeners();
@@ -392,10 +497,12 @@ class MishraaController extends ChangeNotifier {
   }
 
   void _saveTracks(String key, List<MishraaTrack> list) {
+    if (key.isEmpty) return;
     _prefs.setString(key, jsonEncode(list.take(150).map((t) => t.toJson()).toList()));
   }
 
   List<MishraaTrack> _loadTracks(String key) {
+    if (key.isEmpty) return [];
     try {
       final raw = _prefs.getString(key) ?? '[]';
       final arr = jsonDecode(raw) as List;
@@ -406,10 +513,13 @@ class MishraaController extends ChangeNotifier {
   }
 
   void _savePlaylists(List<MishraaPlaylist> list) {
-    _prefs.setString('playlists', jsonEncode(list.map((p) => p.toJson()).toList()));
+    final key = _ukey('playlists');
+    if (key.isEmpty) return;
+    _prefs.setString(key, jsonEncode(list.map((p) => p.toJson()).toList()));
   }
 
   List<MishraaPlaylist> _loadPlaylists(String key) {
+    if (key.isEmpty) return [];
     try {
       final raw = _prefs.getString(key) ?? '[]';
       final arr = jsonDecode(raw) as List;
@@ -430,14 +540,14 @@ class MishraaController extends ChangeNotifier {
   }
 
   void selectTab(int idx) {
-    selectedTab = idx;
-    if (idx == 2) _applyVolumes();
+    selectedTab = idx.clamp(0, 3);
     notifyListeners();
   }
 
   void setTheme(AppThemeOption opt) {
     theme = opt;
-    _prefs.setString('theme', opt.key);
+    final key = _ukey('theme');
+    if (key.isNotEmpty) _prefs.setString(key, opt.key);
     notifyListeners();
     if (session != null) {
       unawaited(firebase.saveUserProfile(session!, opt.key));
@@ -453,27 +563,55 @@ class MishraaController extends ChangeNotifier {
       _prefs.remove('auth_name');
       _prefs.remove('auth_id_token');
       _prefs.remove('auth_refresh_token');
+      _prefs.remove('auth_photo_url');
+      _prefs.remove('auth_provider');
+      _prefs.remove('auth_google_linked');
+      _prefs.remove('auth_google_email');
     } else {
       _prefs.setString('auth_uid', s.uid);
       _prefs.setString('auth_email', s.email);
       _prefs.setString('auth_name', s.displayName);
       _prefs.setString('auth_id_token', s.idToken);
       _prefs.setString('auth_refresh_token', s.refreshToken);
+      _prefs.setString('auth_photo_url', s.photoUrl);
+      _prefs.setString('auth_provider', s.authProvider);
+      _prefs.setBool('auth_google_linked', s.googleLinked);
+      _prefs.setString('auth_google_email', s.googleEmail);
+      if (s.googleLinked) {
+        _prefs.setBool(_ukey('google_linked', s.uid), true);
+        if (s.googleEmail.isNotEmpty) {
+          _prefs.setString(_ukey('google_email', s.uid), s.googleEmail);
+        }
+      }
     }
   }
 
   Future<void> signIn(String email, String pass) async {
     authBusy = true;
     authMessage = '';
+    googleLinkMessage = '';
     notifyListeners();
     try {
       final s = await firebase.signIn(email, pass);
-      _persistSession(s);
+      _clearInMemoryUserData();
+      final localLinked = _prefs.getBool(_ukey('google_linked', s.uid)) ?? false;
+      final savedGoogleEmail = _prefs.getString(_ukey('google_email', s.uid)) ?? s.googleEmail;
+      final effective = s.copyWith(
+        googleLinked: s.googleLinked || localLinked,
+        googleEmail: savedGoogleEmail,
+      );
+      _persistSession(effective);
+      _restoreUserScopedData(effective.uid);
       _prefs.setBool('guest_mode', false);
       guestMode = false;
       showAuthScreen = false;
-      showToastMsg('Welcome back, ${s.displayName}! 🎵');
-      unawaited(_syncFromCloud(s));
+      needsGoogleLink = !effective.googleLinked;
+      if (needsGoogleLink) {
+        showToastMsg('Continue කරන්න Google account එක link කරන්න');
+      } else {
+        showToastMsg('Welcome back, ${effective.displayName}! 🎵');
+      }
+      unawaited(_syncFromCloud(effective));
     } catch (e) {
       authMessage = e.toString().replaceFirst('Exception: ', '');
     } finally {
@@ -485,14 +623,20 @@ class MishraaController extends ChangeNotifier {
   Future<void> signUp(String name, String email, String pass) async {
     authBusy = true;
     authMessage = '';
+    googleLinkMessage = '';
     notifyListeners();
     try {
       final s = await firebase.signUp(name, email, pass);
-      _persistSession(s);
+      _clearInMemoryUserData();
+      final effective = s.copyWith(authProvider: 'password', googleLinked: false);
+      _persistSession(effective);
+      _restoreUserScopedData(effective.uid);
       _prefs.setBool('guest_mode', false);
       guestMode = false;
       showAuthScreen = false;
-      showToastMsg('Mishraa account created! ☁ Synced');
+      // Mandatory Google Account linking after normal email/password signup!
+      needsGoogleLink = true;
+      showToastMsg('Account created! Now connect your Google account.');
     } catch (e) {
       authMessage = e.toString().replaceFirst('Exception: ', '');
     } finally {
@@ -516,11 +660,8 @@ class MishraaController extends ChangeNotifier {
   }
 
   void continueAsGuest() {
-    guestMode = true;
-    showAuthScreen = false;
-    _prefs.setBool('guest_mode', true);
-    showToastMsg('Guest mode active');
-    notifyListeners();
+    // Keep users on login screen unless already authenticated
+    openLogin();
   }
 
   void openLogin() {
@@ -528,23 +669,41 @@ class MishraaController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void signOut() {
+  Future<void> signOut() async {
+    await googleYt.signOut();
     _persistSession(null);
+    _clearInMemoryUserData();
     guestMode = false;
+    needsGoogleLink = false;
+    googleLinkMessage = '';
+    authMessage = '';
     showAuthScreen = true;
     _prefs.setBool('guest_mode', false);
+    showToastMsg('Signed out cleanly');
     notifyListeners();
   }
 
   Future<void> _syncFromCloud(UserSession s) async {
+    final uid = s.uid;
     final active = await firebase.refreshSession(s) ?? s;
-    _persistSession(active);
-    final remoteTheme = await firebase.fetchUserTheme(active);
+    if (session?.uid != uid) return;
+    final googleLinkedRemote = active.googleLinked || await firebase.hasLinkedGoogleProvider(active);
+    if (session?.uid != uid) return;
+    final updatedSession = active.copyWith(googleLinked: googleLinkedRemote);
+    _persistSession(updatedSession);
+    if (googleLinkedRemote && needsGoogleLink) {
+      needsGoogleLink = false;
+    }
+
+    final remoteTheme = await firebase.fetchUserTheme(updatedSession);
+    if (session?.uid != uid) return;
     if (remoteTheme != null && remoteTheme.isNotEmpty) {
       theme = AppThemeOption.fromKey(remoteTheme);
-      _prefs.setString('theme', theme.key);
+      _prefs.setString(_ukey('theme', uid), theme.key);
     }
-    final remoteLiked = await firebase.fetchLikedTracks(active);
+
+    final remoteLiked = await firebase.fetchLikedTracks(updatedSession);
+    if (session?.uid != uid) return;
     if (remoteLiked.isNotEmpty) {
       final seen = <String>{};
       final merged = <MishraaTrack>[];
@@ -555,9 +714,11 @@ class MishraaController extends ChangeNotifier {
         }
       }
       likedTracks = merged;
-      _saveTracks('liked_tracks', likedTracks);
+      _saveTracks(_ukey('liked_tracks', uid), likedTracks);
     }
-    final remotePl = await firebase.fetchPlaylists(active);
+
+    final remotePl = await firebase.fetchPlaylists(updatedSession);
+    if (session?.uid != uid) return;
     if (remotePl.isNotEmpty) {
       final seen = <String>{};
       playlists = [...remotePl, ...playlists].where((p) => seen.add(p.id)).toList();
@@ -829,7 +990,7 @@ class MishraaController extends ChangeNotifier {
     positionNotifier.value = position;
     duration = Duration(seconds: track.durationSec);
     recentTracks = [track, ...recentTracks.where((t) => t.id != track.id)].take(30).toList();
-    _saveTracks('recent_tracks', recentTracks);
+    _saveTracks(_ukey('recent_tracks'), recentTracks);
     _pushMediaNotification(force: true);
     notifyListeners();
 
@@ -1101,12 +1262,14 @@ class MishraaController extends ChangeNotifier {
   // ---- Google YouTube Account Sync (OAuth youtube.readonly) ----
   Future<void> connectYouTubeAccount() async {
     if (ytSyncBusy) return;
+    final activeUid = session?.uid;
     ytSyncBusy = true;
     ytSyncOk = false;
     ytSyncStatus = 'Connecting Google account...';
     notifyListeners();
     try {
       final res = await googleYt.signInAndSync();
+      if (session?.uid != activeUid) return;
       ytSyncedEmail = res.accountEmail;
       ytSyncedName = res.accountName;
       ytSyncedLikes = res.likedTracks;
@@ -1120,9 +1283,28 @@ class MishraaController extends ChangeNotifier {
         }
       }
       ytSyncOk = true;
-      ytSyncStatus = '✓ Synced ${res.likedTracks.length} likes & ${res.playlists.length} playlists!';
-      _saveYouTubeSync();
-      showToastMsg('YouTube Synced ✓ (${res.playlists.length} playlists)');
+      ytSyncStatus = res.syncWarning.isNotEmpty
+          ? '✓ Connected as ${res.accountEmail}'
+          : '✓ Synced ${res.likedTracks.length} likes & ${res.playlists.length} playlists!';
+      if (session != null) {
+        _persistSession(
+          session!.copyWith(
+            googleLinked: true,
+            googleEmail: res.accountEmail,
+            photoUrl: res.photoUrl.isNotEmpty ? res.photoUrl : session!.photoUrl,
+          ),
+        );
+      }
+      _saveYouTubeSync(activeUid);
+      showToastMsg(
+        res.syncWarning.isNotEmpty
+            ? 'Google connected ✓ (${res.accountEmail})'
+            : 'YouTube Synced ✓ (${res.playlists.length} playlists)',
+      );
+    } on YouTubeSuspendedException catch (e) {
+      ytSyncOk = false;
+      ytSyncStatus = e.message;
+      showToastMsg('⚠ Suspended YouTube account blocked');
     } catch (e) {
       ytSyncOk = false;
       final raw = e.toString().replaceFirst('Exception: ', '');
@@ -1131,7 +1313,7 @@ class MishraaController extends ChangeNotifier {
       } else {
         ytSyncStatus = 'Sync error: $raw';
       }
-      showToastMsg('Google YouTube Sync needs OAuth setup');
+      showToastMsg('Google sign-in failed');
     } finally {
       ytSyncBusy = false;
       notifyListeners();
@@ -1139,9 +1321,7 @@ class MishraaController extends ChangeNotifier {
   }
 
   Future<void> disconnectYouTubeAccount() async {
-    try {
-      await googleYt.signOut();
-    } catch (_) {}
+    await googleYt.signOut();
     ytSyncedEmail = '';
     ytSyncedName = '';
     ytSyncedLikes = [];
@@ -1221,7 +1401,7 @@ class MishraaController extends ChangeNotifier {
       likedTracks = [t, ...likedTracks];
       showToastMsg('♥ Added to Liked Songs');
     }
-    _saveTracks('liked_tracks', likedTracks);
+    _saveTracks(_ukey('liked_tracks'), likedTracks);
     notifyListeners();
     if (session != null) {
       if (exists) {
@@ -1380,22 +1560,131 @@ class MishraaController extends ChangeNotifier {
     if (!launched) showToastMsg('Enable "Install unknown apps" first.');
   }
 
+  /// Direct Google Sign-In / Sign-Up:
+  /// 1) Verifies YouTube account is NOT suspended (blocks suspended YT accounts only)
+  /// 2) Creates/logs into a REAL Firebase Auth account with Google's name, email & photo
+  /// 3) Isolates all local/cloud data to that Firebase UID and goes straight to Home
   Future<void> signInWithGoogle() async {
+    if (authBusy) return;
     authBusy = true;
     authMessage = '';
+    googleLinkMessage = '';
     notifyListeners();
     try {
-      await connectYouTubeAccount();
-      if (ytSyncOk && ytSyncedEmail.isNotEmpty) {
-        guestMode = false;
-        _prefs.setBool('guest_mode', false);
-        showAuthScreen = false;
-        showToastMsg('Welcome, ${ytSyncedName.isNotEmpty ? ytSyncedName : ytSyncedEmail}! 🎵');
-      } else if (ytSyncStatus.isNotEmpty) {
-        authMessage = ytSyncStatus;
+      final res = await googleYt.signInAndSync();
+      if (res.idToken.isEmpty) {
+        throw Exception('Google ID Token ලැබුණේ නැහැ. OAuth Web Client ID configuration check කරන්න.');
       }
+
+      final fbSession = await firebase.signInWithGoogleIdToken(
+        googleIdToken: res.idToken,
+        fallbackName: res.accountName,
+        fallbackEmail: res.accountEmail,
+        photoUrl: res.photoUrl,
+      );
+
+      _clearInMemoryUserData();
+      _persistSession(fbSession);
+      _restoreUserScopedData(fbSession.uid);
+
+      ytSyncedEmail = res.accountEmail;
+      ytSyncedName = res.accountName;
+      ytSyncedLikes = res.likedTracks;
+      ytSyncedPlaylists = res.playlists;
+      for (final t in res.likedTracks) {
+        _known[t.id] = t;
+      }
+      for (final pl in res.playlists) {
+        for (final t in pl.tracks) {
+          _known[t.id] = t;
+        }
+      }
+      ytSyncOk = true;
+      ytSyncStatus = res.syncWarning.isNotEmpty
+          ? '✓ Connected as ${res.accountEmail}'
+          : '✓ Synced ${res.likedTracks.length} likes & ${res.playlists.length} playlists!';
+      _saveYouTubeSync(fbSession.uid);
+
+      guestMode = false;
+      _prefs.setBool('guest_mode', false);
+      showAuthScreen = false;
+      needsGoogleLink = false; // Google signup/login never needs a second link step!
+      showToastMsg('Welcome, ${fbSession.displayName}! 🎵');
+      unawaited(_syncFromCloud(fbSession));
+    } on YouTubeSuspendedException catch (e) {
+      authMessage = e.message;
+      showToastMsg('⚠ Suspended YouTube account blocked');
     } catch (e) {
-      authMessage = e.toString().replaceFirst('Exception: ', '');
+      await googleYt.signOut();
+      final raw = e.toString().replaceFirst('Exception: ', '');
+      if (raw.contains('10') || raw.toLowerCase().contains('developer')) {
+        authMessage = 'Android OAuth Client ID (com.mishraa.app + SHA-1) Google Cloud Console එකේ verify කරන්න.';
+      } else {
+        authMessage = raw;
+      }
+    } finally {
+      authBusy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Mandatory Google Account linking step for users who signed up with Email/Password.
+  /// Blocks suspended YouTube accounts, links Google to their Firebase user when possible,
+  /// syncs their YouTube library under their UID, and unlocks Home.
+  Future<void> linkGoogleAccountForCurrentUser() async {
+    final current = session;
+    if (current == null || authBusy) return;
+    authBusy = true;
+    googleLinkMessage = '';
+    notifyListeners();
+    try {
+      final res = await googleYt.signInAndSync();
+      if (session?.uid != current.uid) return;
+
+      UserSession updated = current.copyWith(
+        googleLinked: true,
+        googleEmail: res.accountEmail,
+        photoUrl: res.photoUrl.isNotEmpty ? res.photoUrl : current.photoUrl,
+      );
+      if (res.idToken.isNotEmpty) {
+        final linked = await firebase.linkGoogleToCurrentUser(
+          current: current,
+          googleIdToken: res.idToken,
+          googleEmail: res.accountEmail,
+          photoUrl: res.photoUrl,
+        );
+        if (linked != null) {
+          updated = linked;
+        }
+      }
+      _persistSession(updated);
+      ytSyncedEmail = res.accountEmail;
+      ytSyncedName = res.accountName;
+      ytSyncedLikes = res.likedTracks;
+      ytSyncedPlaylists = res.playlists;
+      for (final t in res.likedTracks) {
+        _known[t.id] = t;
+      }
+      for (final pl in res.playlists) {
+        for (final t in pl.tracks) {
+          _known[t.id] = t;
+        }
+      }
+      ytSyncOk = true;
+      ytSyncStatus = res.syncWarning.isNotEmpty
+          ? '✓ Connected as ${res.accountEmail}'
+          : '✓ Synced ${res.likedTracks.length} likes & ${res.playlists.length} playlists!';
+      _saveYouTubeSync(updated.uid);
+
+      needsGoogleLink = false;
+      showAuthScreen = false;
+      showToastMsg('Google account linked! Welcome home, ${updated.displayName} 🎵');
+      unawaited(_syncFromCloud(updated));
+    } on YouTubeSuspendedException catch (e) {
+      googleLinkMessage = e.message;
+      showToastMsg('⚠ Suspended YouTube account blocked');
+    } catch (e) {
+      googleLinkMessage = e.toString().replaceFirst('Exception: ', '');
     } finally {
       authBusy = false;
       notifyListeners();

@@ -1,7 +1,7 @@
 {
-  "versionCode": 30000,
-  "versionName": "3.0.0",
-  "apkUrl": "https://github.com/mmpoddas/Company/releases/download/v3.0.0/mishraa-v3.0.0.apk",
+  "versionCode": 30100,
+  "versionName": "3.1.0",
+  "apkUrl": "https://github.com/mmpoddas/Company/releases/download/v3.1.0/mishraa-v3.1.0.apk",
   "publishedAt": "2027-01-01",
-  "notes": "Mishraa v3.0.0: Custom Lottie loading animation everywhere, buttery-smooth 60fps UI, true progressive YouTube-style streaming, Smart Vibe/Artist Auto-Queue + background prefetch, Spotify-style inline Mix button (removed separate Mix tab), redesigned neon cyan-purple Login/Create Account (Google Sign-In only), instant 2-char auto-search, Artist Profile sheet, and removed API key settings!"
+  "notes": "Mishraa v3.1.0: Real Firebase accounts created on Google Sign-In, mandatory Google Account link gate after normal Email/Password sign-up (bypassed when signing up with Google), blocks ONLY suspended YouTube accounts, and strict per-user data isolation with clean Sign Out!"
 }

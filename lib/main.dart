@@ -253,6 +253,8 @@ class _MishraaShell extends StatelessWidget {
             children: [
               if (c.showAuthScreen)
                 _AuthScreen(c: c)
+              else if (c.needsGoogleLink)
+                _GoogleLinkGateScreen(c: c)
               else ...[
                 IndexedStack(
                   index: c.selectedTab.clamp(0, 3),
@@ -995,11 +997,14 @@ class _AuthScreenState extends State<_AuthScreen> {
             children: [
               Row(
                 children: [
-                  _GlassCircleBtn(
-                    size: 40,
-                    onTap: c.continueAsGuest,
-                    child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 20),
-                  ),
+                  if (isRegister)
+                    _GlassCircleBtn(
+                      size: 40,
+                      onTap: () => setState(() => isRegister = false),
+                      child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 20),
+                    )
+                  else
+                    const SizedBox(width: 40, height: 40),
                   const Spacer(),
                   if (isRegister) ...[
                     _waveformLogo(height: 30),
@@ -1212,6 +1217,139 @@ class _AuthScreenState extends State<_AuthScreen> {
 }
 
 // =========================================================================
+// MANDATORY GOOGLE ACCOUNT LINK GATE (for Email/Password Sign-Up/Login)
+// =========================================================================
+class _GoogleLinkGateScreen extends StatelessWidget {
+  const _GoogleLinkGateScreen({required this.c});
+  final MishraaController c;
+
+  static const _cyan = Color(0xFF22E6C5);
+  static const _purple = Color(0xFFA855F7);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = c.session;
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF0A0614), Color(0xFF0A0B14), Color(0xFF0D0820)],
+        ),
+      ),
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: _GlassBox(
+            radius: 28,
+            blur: 28,
+            fillAlpha: 0.1,
+            borderAlpha: 0.22,
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 68,
+                    height: 68,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: const LinearGradient(colors: [_cyan, _purple]),
+                      boxShadow: [BoxShadow(color: _cyan.withValues(alpha: 0.35), blurRadius: 22)],
+                    ),
+                    child: const Icon(Icons.verified_user_rounded, color: Colors.white, size: 34),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Connect Google Account',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Colors.white),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Hi ${s?.displayName ?? ''}! Home එකට යන්න කලින් ඔයාගේ active Google Account එක add කරන්න. (Suspended YouTube accounts allow නැහැ.)',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.5),
+                ),
+                if (s?.email.isNotEmpty == true) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.white12),
+                    ),
+                    child: Text(
+                      'Signed in as: ${s!.email}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: _cyan, fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+                if (c.googleLinkMessage.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.redAccent.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.redAccent.withValues(alpha: 0.45)),
+                    ),
+                    child: Text(
+                      c.googleLinkMessage,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Color(0xFFFCA5A5), fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 20),
+                GestureDetector(
+                  onTap: c.authBusy ? null : c.linkGoogleAccountForCurrentUser,
+                  child: Container(
+                    height: 52,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      gradient: const LinearGradient(colors: [_cyan, _purple]),
+                      boxShadow: [
+                        BoxShadow(color: _cyan.withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(-6, 4)),
+                        BoxShadow(color: _purple.withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(6, 4)),
+                      ],
+                    ),
+                    child: c.authBusy
+                        ? const _MishraaLoader(size: 36)
+                        : const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.g_mobiledata_rounded, color: Colors.white, size: 28),
+                              SizedBox(width: 6),
+                              Text('Link Google Account', style: TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w800)),
+                            ],
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: c.authBusy ? null : c.signOut,
+                  child: const Text(
+                    'Sign Out / Use a Different Account',
+                    style: TextStyle(color: Colors.white60, fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// =========================================================================
 // HOME SCREEN (Liquid Glass Layout)
 // =========================================================================
 class _HomeScreen extends StatelessWidget {
@@ -1251,7 +1389,17 @@ class _HomeScreen extends StatelessWidget {
                     gradient: c.theme.gradient,
                     border: Border.all(color: Colors.white.withValues(alpha: 0.45), width: 1.3),
                   ),
-                  child: Text(initial, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
+                  child: (c.session?.photoUrl.isNotEmpty == true)
+                      ? ClipOval(
+                          child: Image.network(
+                            c.session!.photoUrl,
+                            width: 36,
+                            height: 36,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Text(initial, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
+                          ),
+                        )
+                      : Text(initial, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
                 ),
               ),
             ],
@@ -1986,24 +2134,13 @@ class _ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<_ProfileScreen> {
-  late final TextEditingController _apiKeyCtrl;
-
-  @override
-  void initState() {
-    super.initState();
-    _apiKeyCtrl = TextEditingController(text: widget.c.customApiKey);
-  }
-
-  @override
-  void dispose() {
-    _apiKeyCtrl.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = widget.c;
-    final hasKey = c.customApiKey.trim().isNotEmpty;
+    final s = c.session;
+    final initial = (s?.displayName ?? 'M').trim().isNotEmpty
+        ? (s?.displayName ?? 'M').trim().substring(0, 1).toUpperCase()
+        : 'M';
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 22, 18, 175),
@@ -2023,28 +2160,51 @@ class _ProfileScreenState extends State<_ProfileScreen> {
                     height: 54,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(shape: BoxShape.circle, gradient: c.theme.gradient),
-                    child: Text((c.session?.displayName ?? 'M').substring(0, 1).toUpperCase(), style: const TextStyle(fontSize: 22, color: Colors.white, fontWeight: FontWeight.bold)),
+                    child: (s?.photoUrl.isNotEmpty == true)
+                        ? ClipOval(
+                            child: Image.network(
+                              s!.photoUrl,
+                              width: 54,
+                              height: 54,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Text(initial, style: const TextStyle(fontSize: 22, color: Colors.white, fontWeight: FontWeight.bold)),
+                            ),
+                          )
+                        : Text(initial, style: const TextStyle(fontSize: 22, color: Colors.white, fontWeight: FontWeight.bold)),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(c.session?.displayName ?? 'Guest Listener', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                        Text(c.session?.email ?? 'Sign in to sync with Firebase', style: const TextStyle(color: _textMuted, fontSize: 12)),
+                        Text(s?.displayName ?? 'Signed Out', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                        Text(s?.email ?? 'Sign in to sync your own library', style: const TextStyle(color: _textMuted, fontSize: 12)),
+                        if (s != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            s.authProvider == 'google'
+                                ? '✓ Signed in with Google • Firebase synced'
+                                : (s.googleLinked ? '✓ Google linked • Firebase synced' : 'Google link required'),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: s.googleLinked ? const Color(0xFF4ADE80) : const Color(0xFFFBBF24),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
-              if (c.session != null)
+              if (s != null)
                 OutlinedButton(onPressed: c.signOut, child: const Text('Sign Out'))
               else
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(backgroundColor: c.theme.primary),
                   onPressed: c.openLogin,
-                  child: const Text('Sign In / Register (Firebase)', style: TextStyle(color: Colors.white)),
+                  child: const Text('Sign In / Create Account', style: TextStyle(color: Colors.white)),
                 ),
             ],
           ),
@@ -2092,11 +2252,9 @@ class _ProfileScreenState extends State<_ProfileScreen> {
               const Text('🚀 App Updates (GitHub Auto-Updater)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
               const SizedBox(height: 4),
               const Text('Installed: v${AppConstants.versionName} (Build ${AppConstants.versionCode}) • Liquid Glass', style: TextStyle(color: _textMuted, fontSize: 12)),
-              Text(
-                hasKey
-                    ? 'Discovery: YouTube Data API v3 • Audio: NewPipeExtractor v0.27.1 (Native)'
-                    : 'Audio engine: NewPipeExtractor v0.27.1 + just_audio (Native)',
-                style: const TextStyle(color: _textMuted, fontSize: 11),
+              const Text(
+                'Audio engine: NewPipeExtractor v0.27.1 + LocalStreamProxy (Native)',
+                style: TextStyle(color: _textMuted, fontSize: 11),
               ),
               const SizedBox(height: 10),
               ElevatedButton.icon(

@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 class AppConstants {
   static const String appName = 'Mishraa';
   static const String packageName = 'com.mishraa.app';
-  static const String versionName = '3.0.0';
-  static const int versionCode = 30000;
+  static const String versionName = '3.1.0';
+  static const int versionCode = 30100;
 
   // Public Firebase Web App client config for ms-dev-os-2026 (NOT a secret — enforced by firestore.rules)
   static const String firebaseProjectId = 'ms-dev-os-2026';
@@ -147,6 +147,10 @@ class UserSession {
     required this.displayName,
     required this.idToken,
     required this.refreshToken,
+    this.photoUrl = '',
+    this.authProvider = 'password',
+    this.googleLinked = false,
+    this.googleEmail = '',
   });
 
   final String uid;
@@ -154,6 +158,31 @@ class UserSession {
   final String displayName;
   final String idToken;
   final String refreshToken;
+  final String photoUrl;
+  final String authProvider; // 'google' | 'password'
+  final bool googleLinked;
+  final String googleEmail;
+
+  UserSession copyWith({
+    String? displayName,
+    String? idToken,
+    String? refreshToken,
+    String? photoUrl,
+    String? authProvider,
+    bool? googleLinked,
+    String? googleEmail,
+  }) =>
+      UserSession(
+        uid: uid,
+        email: email,
+        displayName: displayName ?? this.displayName,
+        idToken: idToken ?? this.idToken,
+        refreshToken: refreshToken ?? this.refreshToken,
+        photoUrl: photoUrl ?? this.photoUrl,
+        authProvider: authProvider ?? this.authProvider,
+        googleLinked: googleLinked ?? this.googleLinked,
+        googleEmail: googleEmail ?? this.googleEmail,
+      );
 }
 
 class UpdateInfo {

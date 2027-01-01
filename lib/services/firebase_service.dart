@@ -8,13 +8,19 @@ class FirebaseService {
       'https://firestore.googleapis.com/v1/projects/${AppConstants.firebaseProjectId}/databases/(default)/documents';
 
   String _friendlyError(String msg) {
-    if (msg.contains('EMAIL_EXISTS')) return 'මේ email එක දැනටමත් register වෙලා! Sign In tab එකට යන්න.';
+    if (msg.contains('EMAIL_EXISTS')) return 'මේ email එක දැනටමත් register වෙලා! Log In tab එකට යන්න.';
     if (msg.contains('INVALID_LOGIN_CREDENTIALS') || msg.contains('INVALID_PASSWORD') || msg.contains('EMAIL_NOT_FOUND')) {
       return 'Email හෝ Password වැරදියි. නැවත check කරන්න.';
     }
     if (msg.contains('WEAK_PASSWORD')) return 'Password එක අඩුම අකුරු 6ක් දාන්න.';
     if (msg.contains('OPERATION_NOT_ALLOWED')) {
-      return 'Firebase Console → Authentication → Email/Password Enable කරන්න.';
+      return 'Firebase Console → Authentication → Sign-in method වල Email/Password සහ Google enable කරන්න.';
+    }
+    if (msg.contains('FEDERATED_USER_ID_ALREADY_LINKED')) {
+      return 'මේ Google account එක දැනටමත් වෙන Firebase account එකකට link වෙලා.';
+    }
+    if (msg.contains('USER_DISABLED')) {
+      return 'මෙම account එක disabled කරලා තියෙනවා.';
     }
     return msg;
   }
@@ -32,7 +38,7 @@ class FirebaseService {
     if (resp.statusCode != 200) {
       throw Exception(_friendlyError(obj['error']?['message']?.toString() ?? 'Login error'));
     }
-    return UserSession(
+    final session = UserSession(
       uid: obj['localId'].toString(),
       email: (obj['email'] ?? email.trim()).toString(),
       displayName: (obj['displayName']?.toString().isNotEmpty == true)
@@ -40,7 +46,11 @@ class FirebaseService {
           : email.split('@').first,
       idToken: obj['idToken'].toString(),
       refreshToken: obj['refreshToken'].toString(),
+      photoUrl: (obj['profilePicture'] ?? '').toString(),
+      authProvider: 'password',
     );
+    final linked = await hasLinkedGoogleProvider(session);
+    return linked ? session.copyWith(googleLinked: true) : session;
   }
 
   Future<UserSession> signUp(String name, String email, String password) async {
@@ -62,6 +72,8 @@ class FirebaseService {
       displayName: name.trim().isNotEmpty ? name.trim() : email.split('@').first,
       idToken: obj['idToken'].toString(),
       refreshToken: obj['refreshToken'].toString(),
+      authProvider: 'password',
+      googleLinked: false,
     );
     try {
       await http.post(
@@ -72,6 +84,128 @@ class FirebaseService {
       await saveUserProfile(session, AppThemeOption.crimson.key);
     } catch (_) {}
     return session;
+  }
+
+  /// Creates or signs into a real Firebase Auth account using the Google ID token,
+  /// saving the Google user's name and email into Firebase Auth & Firestore.
+  Future<UserSession> signInWithGoogleIdToken({
+    required String googleIdToken,
+    String fallbackName = '',
+    String fallbackEmail = '',
+    String photoUrl = '',
+  }) async {
+    final uri = Uri.parse(
+      'https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=${AppConstants.firebaseApiKey}',
+    );
+    final resp = await http.post(
+      uri,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'postBody': 'id_token=${Uri.encodeQueryComponent(googleIdToken)}&providerId=google.com',
+        'requestUri': 'http://localhost',
+        'returnIdpCredential': true,
+        'returnSecureToken': true,
+      }),
+    );
+    final obj = jsonDecode(resp.body) as Map<String, dynamic>;
+    if (resp.statusCode != 200) {
+      throw Exception(_friendlyError(obj['error']?['message']?.toString() ?? 'Google Firebase sign-in failed'));
+    }
+    final resolvedEmail = (obj['email']?.toString().isNotEmpty == true)
+        ? obj['email'].toString()
+        : fallbackEmail;
+    final resolvedName = (obj['displayName']?.toString().isNotEmpty == true)
+        ? obj['displayName'].toString()
+        : (obj['fullName']?.toString().isNotEmpty == true)
+            ? obj['fullName'].toString()
+            : (fallbackName.trim().isNotEmpty ? fallbackName.trim() : resolvedEmail.split('@').first);
+    final resolvedPhoto = (obj['photoUrl']?.toString().isNotEmpty == true)
+        ? obj['photoUrl'].toString()
+        : photoUrl;
+
+    final session = UserSession(
+      uid: obj['localId'].toString(),
+      email: resolvedEmail,
+      displayName: resolvedName,
+      idToken: obj['idToken'].toString(),
+      refreshToken: obj['refreshToken'].toString(),
+      photoUrl: resolvedPhoto,
+      authProvider: 'google',
+      googleLinked: true,
+      googleEmail: resolvedEmail,
+    );
+
+    try {
+      await http.post(
+        Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:update?key=${AppConstants.firebaseApiKey}'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'idToken': session.idToken,
+          'displayName': session.displayName,
+          if (resolvedPhoto.isNotEmpty) 'photoUrl': resolvedPhoto,
+          'returnSecureToken': false,
+        }),
+      );
+      final existingTheme = await fetchUserTheme(session);
+      await saveUserProfile(session, existingTheme ?? AppThemeOption.crimson.key);
+    } catch (_) {}
+
+    return session;
+  }
+
+  /// Links a Google ID token onto an existing Email/Password Firebase account.
+  /// Returns null if the Google account is already attached to a different UID.
+  Future<UserSession?> linkGoogleToCurrentUser({
+    required UserSession current,
+    required String googleIdToken,
+    required String googleEmail,
+    String photoUrl = '',
+  }) async {
+    try {
+      final uri = Uri.parse(
+        'https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=${AppConstants.firebaseApiKey}',
+      );
+      final resp = await http.post(
+        uri,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'idToken': current.idToken,
+          'postBody': 'id_token=${Uri.encodeQueryComponent(googleIdToken)}&providerId=google.com',
+          'requestUri': 'http://localhost',
+          'returnIdpCredential': true,
+          'returnSecureToken': true,
+        }),
+      );
+      if (resp.statusCode != 200) return null;
+      final obj = jsonDecode(resp.body) as Map<String, dynamic>;
+      return current.copyWith(
+        idToken: (obj['idToken'] ?? current.idToken).toString(),
+        refreshToken: (obj['refreshToken'] ?? current.refreshToken).toString(),
+        photoUrl: photoUrl.isNotEmpty ? photoUrl : current.photoUrl,
+        googleLinked: true,
+        googleEmail: googleEmail,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> hasLinkedGoogleProvider(UserSession s) async {
+    try {
+      final resp = await http.post(
+        Uri.parse('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${AppConstants.firebaseApiKey}'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'idToken': s.idToken}),
+      );
+      if (resp.statusCode != 200) return false;
+      final obj = jsonDecode(resp.body) as Map<String, dynamic>;
+      final users = (obj['users'] as List?) ?? const [];
+      if (users.isEmpty) return false;
+      final providers = (users.first['providerUserInfo'] as List?) ?? const [];
+      return providers.any((p) => p is Map && p['providerId'] == 'google.com');
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> resetPassword(String email) async {
@@ -98,10 +232,7 @@ class FirebaseService {
       );
       if (resp.statusCode != 200) return null;
       final obj = jsonDecode(resp.body) as Map<String, dynamic>;
-      return UserSession(
-        uid: old.uid,
-        email: old.email,
-        displayName: old.displayName,
+      return old.copyWith(
         idToken: obj['id_token'].toString(),
         refreshToken: (obj['refresh_token'] ?? old.refreshToken).toString(),
       );
