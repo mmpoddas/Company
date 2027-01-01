@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:lottie/lottie.dart';
 
 import 'controller.dart';
 import 'models.dart';
@@ -20,6 +21,26 @@ const _borderColor = Color(0x28FFFFFF);
 String _fmt(Duration d) {
   final s = d.inSeconds < 0 ? 0 : d.inSeconds;
   return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+}
+
+class _MishraaLoader extends StatelessWidget {
+  const _MishraaLoader({this.size = 44});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Lottie.asset(
+        'assets/mishraa_loading.json',
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        repeat: true,
+      ),
+    );
+  }
 }
 
 String _greetingLabel(String name) {
@@ -234,11 +255,10 @@ class _MishraaShell extends StatelessWidget {
                 _AuthScreen(c: c)
               else ...[
                 IndexedStack(
-                  index: c.selectedTab,
+                  index: c.selectedTab.clamp(0, 3),
                   children: [
                     _HomeScreen(c: c),
                     _SearchScreen(c: c),
-                    _MixLabScreen(c: c),
                     _LibraryScreen(c: c),
                     _ProfileScreen(c: c),
                   ],
@@ -437,13 +457,9 @@ class _TrackRow extends StatelessWidget {
               onPressed: () => c.toggleLike(track),
             ),
             if (prog != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(value: prog, strokeWidth: 2, color: Colors.white),
-                ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 6),
+                child: _MishraaLoader(size: 26),
               )
             else if (showDeleteOffline)
               IconButton(
@@ -507,6 +523,30 @@ void _showTrackOptionsSheet(BuildContext context, MishraaController c, MishraaTr
             ),
             const SizedBox(height: 12),
             const Divider(color: Colors.white12),
+            ListTile(
+              leading: const Icon(Icons.queue_play_next_rounded, color: Color(0xFF22E6C5)),
+              title: const Text('Play Next'),
+              onTap: () {
+                Navigator.pop(ctx);
+                c.playNextInQueue(t);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.add_to_queue_rounded, color: Colors.white),
+              title: const Text('Add to Queue'),
+              onTap: () {
+                Navigator.pop(ctx);
+                c.addToQueue(t);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.person_search_rounded, color: Color(0xFFA855F7)),
+              title: Text('View Artist: ${t.artist}', maxLines: 1, overflow: TextOverflow.ellipsis),
+              onTap: () {
+                Navigator.pop(ctx);
+                _showArtistProfileSheet(context, c, t.artist);
+              },
+            ),
             ListTile(
               leading: Icon(dl ? Icons.download_done_rounded : Icons.download_rounded, color: dl ? const Color(0xFF4ADE80) : Colors.white),
               title: Text(dl ? 'Saved in Offline Vault' : 'Download Offline (M4A)'),
@@ -694,13 +734,98 @@ void _showLyricsSheet(BuildContext context, MishraaController c, MishraaTrack t)
               const SizedBox(height: 14),
               Expanded(
                 child: c.lyricsLoading
-                    ? const Center(child: CircularProgressIndicator(color: Colors.white))
+                    ? const Center(child: _MishraaLoader(size: 72))
                     : SingleChildScrollView(
                         child: Text(
                           c.lyricsText,
                           style: const TextStyle(fontSize: 17, height: 1.75, fontWeight: FontWeight.w600, color: Colors.white),
                         ),
                       ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+void _showArtistProfileSheet(BuildContext context, MishraaController c, String rawArtist) {
+  c.openArtistProfile(rawArtist);
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => ListenableBuilder(
+      listenable: c,
+      builder: (_, _) => SizedBox(
+        height: MediaQuery.of(context).size.height * 0.78,
+        child: _GlassBox(
+          radius: 30,
+          blur: 32,
+          fillAlpha: 0.16,
+          borderAlpha: 0.25,
+          tintColor: const Color(0xFF101220),
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(color: Colors.white30, borderRadius: BorderRadius.circular(99)),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Container(
+                    width: 60,
+                    height: 60,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: const LinearGradient(colors: [Color(0xFF22E6C5), Color(0xFFA855F7)]),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      c.activeArtistName.isNotEmpty ? c.activeArtistName.substring(0, 1).toUpperCase() : 'A',
+                      style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Colors.white),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('ARTIST PROFILE', style: TextStyle(color: Color(0xFF22E6C5), fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
+                        Text(c.activeArtistName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                        Text('${c.artistTracks.length} songs', style: const TextStyle(color: _textMuted, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                  if (c.artistTracks.isNotEmpty)
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(backgroundColor: c.theme.primary),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        c.playTrack(c.artistTracks.first, newQueue: c.artistTracks);
+                      },
+                      icon: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 18),
+                      label: const Text('Play All', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Expanded(
+                child: c.artistLoading
+                    ? const Center(child: _MishraaLoader(size: 76))
+                    : c.artistTracks.isEmpty
+                        ? const Center(child: Text('No songs found for this artist', style: TextStyle(color: _textMuted)))
+                        : ListView.builder(
+                            itemCount: c.artistTracks.length,
+                            itemBuilder: (_, i) => _TrackRow(c: c, track: c.artistTracks[i], queue: c.artistTracks),
+                          ),
               ),
             ],
           ),
@@ -757,7 +882,7 @@ void _showQueueSheet(BuildContext context, MishraaController c) {
 }
 
 // =========================================================================
-// AUTH SCREEN (Firebase ms-dev-os-2026)
+// AUTH SCREEN (Neon Cyan -> Purple Mishraa Design • Google Sign-In Only)
 // =========================================================================
 class _AuthScreen extends StatefulWidget {
   const _AuthScreen({required this.c});
@@ -769,127 +894,317 @@ class _AuthScreen extends StatefulWidget {
 
 class _AuthScreenState extends State<_AuthScreen> {
   bool isRegister = false;
+  bool agreed = true;
+  bool rememberMe = true;
   bool showPass = false;
+  bool showConfirm = false;
   final nameCtrl = TextEditingController();
   final emailCtrl = TextEditingController();
   final passCtrl = TextEditingController();
+  final confirmCtrl = TextEditingController();
+
+  static const _cyan = Color(0xFF22E6C5);
+  static const _purple = Color(0xFFA855F7);
 
   @override
   void dispose() {
     nameCtrl.dispose();
     emailCtrl.dispose();
     passCtrl.dispose();
+    confirmCtrl.dispose();
     super.dispose();
+  }
+
+  Widget _waveformLogo({double height = 56}) {
+    final bars = [14.0, 26.0, 44.0, 32.0, 52.0, 30.0, 46.0, 24.0, 14.0];
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: List.generate(bars.length, (i) {
+        final t = i / (bars.length - 1);
+        final color = Color.lerp(const Color(0xFFEC4899), _cyan, t)!;
+        return Container(
+          width: 5.5,
+          height: bars[i] * (height / 56.0),
+          margin: const EdgeInsets.symmetric(horizontal: 2.2),
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(99),
+            boxShadow: [BoxShadow(color: color.withValues(alpha: 0.45), blurRadius: 10)],
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _neonInput({
+    required String label,
+    required String hint,
+    required IconData icon,
+    required TextEditingController controller,
+    bool obscure = false,
+    Widget? suffix,
+    TextInputType? keyboardType,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12.5, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.06),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+          ),
+          child: TextField(
+            controller: controller,
+            obscureText: obscure,
+            keyboardType: keyboardType,
+            style: const TextStyle(color: Colors.white, fontSize: 14),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: const TextStyle(color: Colors.white38, fontSize: 13.5),
+              prefixIcon: Icon(icon, color: _cyan, size: 19),
+              suffixIcon: suffix,
+              border: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final c = widget.c;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          children: [
-            Container(
-              width: 82,
-              height: 82,
-              decoration: BoxDecoration(
-                gradient: c.theme.gradient,
-                borderRadius: BorderRadius.circular(26),
-                boxShadow: [BoxShadow(color: c.theme.primary.withValues(alpha: 0.4), blurRadius: 28)],
-              ),
-              child: const Icon(Icons.graphic_eq_rounded, color: Colors.white, size: 42),
-            ),
-            const SizedBox(height: 16),
-            const Text('Mishraa', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
-            const Text('Liquid Glass • Audio Stream • Offline • Mix Lab', style: TextStyle(color: _textMuted, fontSize: 12)),
-            const SizedBox(height: 24),
-            _GlassBox(
-              radius: 28,
-              blur: 24,
-              fillAlpha: 0.08,
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF0A0614), Color(0xFF0A0B14), Color(0xFF0D0820)],
+        ),
+      ),
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 18, 24, 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      for (final entry in [(false, 'Sign In'), (true, 'Create Account')])
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: () => setState(() => isRegister = entry.$1),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              decoration: BoxDecoration(
-                                gradient: isRegister == entry.$1 ? c.theme.gradient : null,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                entry.$2,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: isRegister == entry.$1 ? Colors.white : _textMuted,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+                  _GlassCircleBtn(
+                    size: 40,
+                    onTap: c.continueAsGuest,
+                    child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 20),
                   ),
-                  const SizedBox(height: 14),
+                  const Spacer(),
                   if (isRegister) ...[
-                    TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Display Name', border: OutlineInputBorder())),
-                    const SizedBox(height: 10),
+                    _waveformLogo(height: 30),
+                    const SizedBox(width: 8),
+                    const Text('Mishraa', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: Colors.white)),
+                    const Spacer(),
+                    const SizedBox(width: 40),
                   ],
-                  TextField(controller: emailCtrl, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email Address', border: OutlineInputBorder())),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: passCtrl,
-                    obscureText: !showPass,
-                    decoration: InputDecoration(
-                      labelText: 'Password (6+ chars)',
-                      border: const OutlineInputBorder(),
-                      suffixIcon: IconButton(
-                        icon: Icon(showPass ? Icons.visibility_off : Icons.visibility),
-                        onPressed: () => setState(() => showPass = !showPass),
-                      ),
-                    ),
-                  ),
-                  if (c.authMessage.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(c.authMessage, style: TextStyle(color: c.authMessage.startsWith('✓') ? Colors.greenAccent : Colors.redAccent, fontSize: 12)),
-                  ],
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    height: 48,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: c.theme.primary, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                      onPressed: c.authBusy
-                          ? null
-                          : () => isRegister
-                              ? c.signUp(nameCtrl.text, emailCtrl.text, passCtrl.text)
-                              : c.signIn(emailCtrl.text, passCtrl.text),
-                      child: c.authBusy
-                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                          : Text(isRegister ? 'Create Mishraa Account' : 'Sign In with Firebase', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                    ),
-                  ),
-                  if (!isRegister)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(onPressed: () => c.resetPassword(emailCtrl.text), child: const Text('Forgot password?', style: TextStyle(color: _textMuted, fontSize: 12))),
-                    ),
                 ],
               ),
-            ),
-            const SizedBox(height: 12),
-            TextButton(
-              onPressed: c.continueAsGuest,
-              child: const Text('Continue as Guest (Listen now) →', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w600)),
-            ),
-          ],
+              SizedBox(height: isRegister ? 18 : 14),
+              if (!isRegister) ...[
+                Center(child: _waveformLogo(height: 58)),
+                const SizedBox(height: 10),
+                const Text(
+                  'Mishraa',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 36, fontWeight: FontWeight.w900, letterSpacing: -0.8, color: Colors.white),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Your soundtrack, your rhythm. Welcome back.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white54, fontSize: 13),
+                ),
+                const SizedBox(height: 26),
+                const Text('Login to Your Account', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white)),
+                const SizedBox(height: 16),
+              ] else ...[
+                const Text('Create Account', textAlign: TextAlign.center, style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: Colors.white)),
+                const SizedBox(height: 4),
+                const Text(
+                  'Join the rhythm of endless music',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white54, fontSize: 13),
+                ),
+                const SizedBox(height: 20),
+              ],
+              if (isRegister) ...[
+                _neonInput(label: 'Full Name', hint: 'Enter your full name', icon: Icons.person_outline_rounded, controller: nameCtrl),
+                const SizedBox(height: 12),
+              ],
+              _neonInput(
+                label: isRegister ? 'Email Address' : 'Email or Username',
+                hint: isRegister ? 'yourname@example.com' : 'Enter your email or username',
+                icon: Icons.mail_outline_rounded,
+                controller: emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+              ),
+              const SizedBox(height: 12),
+              _neonInput(
+                label: 'Password',
+                hint: isRegister ? 'Create a strong password' : '••••••••••',
+                icon: Icons.lock_outline_rounded,
+                controller: passCtrl,
+                obscure: !showPass,
+                suffix: IconButton(
+                  icon: Icon(showPass ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: Colors.white54, size: 19),
+                  onPressed: () => setState(() => showPass = !showPass),
+                ),
+              ),
+              if (isRegister) ...[
+                const SizedBox(height: 12),
+                _neonInput(
+                  label: 'Confirm Password',
+                  hint: 'Confirm password',
+                  icon: Icons.lock_outline_rounded,
+                  controller: confirmCtrl,
+                  obscure: !showConfirm,
+                  suffix: IconButton(
+                    icon: Icon(showConfirm ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: Colors.white54, size: 19),
+                    onPressed: () => setState(() => showConfirm = !showConfirm),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Checkbox(
+                      value: agreed,
+                      activeColor: _cyan,
+                      onChanged: (v) => setState(() => agreed = v ?? false),
+                    ),
+                    const Expanded(
+                      child: Text(
+                        'I agree to the Terms of Service and Privacy Policy',
+                        style: TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ] else ...[
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => c.resetPassword(emailCtrl.text),
+                    child: const Text('Forgot Password?', style: TextStyle(color: _cyan, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  ),
+                ),
+              ],
+              if (c.authMessage.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(c.authMessage, style: TextStyle(color: c.authMessage.startsWith('✓') ? _cyan : Colors.redAccent, fontSize: 12)),
+                const SizedBox(height: 8),
+              ],
+              // Neon Gradient Primary CTA
+              GestureDetector(
+                onTap: c.authBusy
+                    ? null
+                    : () {
+                        if (isRegister) {
+                          if (!agreed) {
+                            c.showToastMsg('Please accept Terms & Privacy Policy');
+                            return;
+                          }
+                          if (passCtrl.text != confirmCtrl.text) {
+                            c.showToastMsg('Passwords do not match');
+                            return;
+                          }
+                          c.signUp(nameCtrl.text, emailCtrl.text, passCtrl.text);
+                        } else {
+                          c.signIn(emailCtrl.text, passCtrl.text);
+                        }
+                      },
+                child: Container(
+                  height: 52,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    gradient: const LinearGradient(colors: [_cyan, _purple]),
+                    boxShadow: [
+                      BoxShadow(color: _cyan.withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(-6, 4)),
+                      BoxShadow(color: _purple.withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(6, 4)),
+                    ],
+                  ),
+                  child: c.authBusy
+                      ? const _MishraaLoader(size: 36)
+                      : Text(
+                          isRegister ? 'Create Account' : 'Log In',
+                          style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800),
+                        ),
+                ),
+              ),
+              if (!isRegister) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Checkbox(
+                      value: rememberMe,
+                      activeColor: _cyan,
+                      onChanged: (v) => setState(() => rememberMe = v ?? true),
+                    ),
+                    const Text('Remember me', style: TextStyle(color: Colors.white70, fontSize: 12.5)),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  const Expanded(child: Divider(color: Colors.white12)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text(isRegister ? 'Or sign up with' : 'Or continue with', style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                  ),
+                  const Expanded(child: Divider(color: Colors.white12)),
+                ],
+              ),
+              const SizedBox(height: 16),
+              // GOOGLE SIGN-IN ONLY (no Apple / no Spotify)
+              Center(
+                child: GestureDetector(
+                  onTap: c.authBusy ? null : c.signInWithGoogle,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 13),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.g_mobiledata_rounded, color: Colors.white, size: 28),
+                        SizedBox(width: 6),
+                        Text('Continue with Google', style: TextStyle(color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 22),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(isRegister ? 'Already have an account? ' : "Don't have an account? ", style: const TextStyle(color: Colors.white54, fontSize: 13)),
+                  GestureDetector(
+                    onTap: () => setState(() => isRegister = !isRegister),
+                    child: Text(
+                      isRegister ? 'Log In' : 'Sign Up',
+                      style: const TextStyle(color: _cyan, fontSize: 13, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -926,7 +1241,7 @@ class _HomeScreen extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               GestureDetector(
-                onTap: () => c.selectTab(4),
+                onTap: () => c.selectTab(3),
                 child: Container(
                   width: 36,
                   height: 36,
@@ -968,7 +1283,7 @@ class _HomeScreen extends StatelessWidget {
                   if (c.loadingHome)
                     Padding(
                       padding: const EdgeInsets.only(right: 10),
-                      child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.theme.primary)),
+                      child: _MishraaLoader(size: 32),
                     ),
                   IconButton(
                     icon: const Icon(Icons.search_rounded, color: Colors.white70, size: 28),
@@ -1408,15 +1723,16 @@ class _SearchScreenState extends State<_SearchScreen> {
           child: TextField(
             controller: ctrl,
             textInputAction: TextInputAction.search,
+            onChanged: c.onSearchChanged,
             onSubmitted: c.runSearch,
             decoration: InputDecoration(
-              hintText: 'Sinhala, Hindi, English, artists...',
+              hintText: 'Type 2+ letters to auto-search songs, artists...',
               hintStyle: const TextStyle(color: _textMuted),
               prefixIcon: Icon(Icons.search_rounded, color: c.theme.primary),
               suffixIcon: c.searching
-                  ? Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: c.theme.primary)),
+                  ? const Padding(
+                      padding: EdgeInsets.all(10),
+                      child: _MishraaLoader(size: 28),
                     )
                   : IconButton(icon: const Icon(Icons.arrow_forward_rounded), onPressed: () => c.runSearch(ctrl.text)),
               border: InputBorder.none,
@@ -1461,126 +1777,6 @@ class _SearchScreenState extends State<_SearchScreen> {
           ...c.searchResults.map((t) => _TrackRow(c: c, track: t, queue: c.searchResults)),
         ],
       ],
-    );
-  }
-}
-
-// =========================================================================
-// DUAL-DECK DJ MIX LAB
-// =========================================================================
-class _MixLabScreen extends StatelessWidget {
-  const _MixLabScreen({required this.c});
-  final MishraaController c;
-
-  @override
-  Widget build(BuildContext context) {
-    final pool = <MishraaTrack>[...c.likedTracks, ...c.discoverTracks].take(14).toList();
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 22, 18, 175),
-      children: [
-        const Text('Mix Lab', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: -0.7)),
-        const Text('Dual-Deck DJ Crossfader • Auto-Mix • Speed', style: TextStyle(color: _textMuted, fontSize: 12)),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            _deckCard('DECK A', c.deckATrack, c.isPlaying, c.togglePlayPause),
-            const SizedBox(width: 12),
-            _deckCard('DECK B', c.deckBTrack, c.deckBPlaying, c.toggleDeckB),
-          ],
-        ),
-        const SizedBox(height: 14),
-        _GlassBox(
-          radius: 24,
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('A ${((1 - c.crossfader) * 100).round()}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                  Text('CROSSFADER', style: TextStyle(color: c.theme.primary, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
-                  Text('B ${(c.crossfader * 100).round()}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                ],
-              ),
-              Slider(value: c.crossfader, activeColor: Colors.white, inactiveColor: Colors.white24, onChanged: c.setCrossfader),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: c.theme.primary,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  onPressed: c.autoMixRunning ? null : c.triggerAutoMix,
-                  icon: const Icon(Icons.graphic_eq_rounded, color: Colors.white),
-                  label: Text(c.autoMixRunning ? 'Mixing...' : '✨ Auto-Fade Mix', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Text('Speed', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                  Expanded(
-                    child: Slider(value: c.speed, min: 0.75, max: 1.5, activeColor: c.theme.secondary, inactiveColor: Colors.white24, onChanged: c.setSpeed),
-                  ),
-                  Text('${c.speed.toStringAsFixed(2)}x', style: TextStyle(color: c.theme.primary, fontWeight: FontWeight.bold, fontSize: 12)),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-        const Text('Load into Deck A / B', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        ...pool.map(
-          (t) => Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: _GlassBox(
-              radius: 16,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              child: Row(
-                children: [
-                  _Artwork(track: t, size: 40, radius: 9),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
-                  TextButton(onPressed: () => c.playTrack(t), child: Text('A', style: TextStyle(color: c.theme.primary, fontWeight: FontWeight.bold))),
-                  TextButton(onPressed: () => c.loadDeckB(t), child: Text('B', style: TextStyle(color: c.theme.secondary, fontWeight: FontWeight.bold))),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _deckCard(String label, MishraaTrack? t, bool playing, VoidCallback onTap) {
-    return Expanded(
-      child: _GlassBox(
-        radius: 22,
-        tintColor: playing ? c.theme.primary : null,
-        fillAlpha: playing ? 0.16 : 0.08,
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          children: [
-            Text(label, style: TextStyle(color: playing ? Colors.white : _textMuted, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
-            const SizedBox(height: 10),
-            _Artwork(track: t, size: 80, radius: 16),
-            const SizedBox(height: 8),
-            Text(t?.title ?? 'Empty', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: playing ? c.theme.primary : Colors.white.withValues(alpha: 0.14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(99)),
-              ),
-              onPressed: onTap,
-              icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 18),
-              label: Text(playing ? 'Pause' : 'Play', style: const TextStyle(color: Colors.white, fontSize: 12)),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -1964,72 +2160,6 @@ class _ProfileScreenState extends State<_ProfileScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        _GlassBox(
-          radius: 24,
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('🔑 YouTube Data API v3 Key (Local Only)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-              const SizedBox(height: 4),
-              const Text(
-                'Stored ONLY on your phone (never sent to GitHub or Firestore). When set, Mishraa uses Official YouTube Data API v3 for ultra-fast LK Trending & Search (with automatic fallback).',
-                style: TextStyle(color: _textMuted, fontSize: 11, height: 1.4),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _apiKeyCtrl,
-                obscureText: true,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: const InputDecoration(
-                  labelText: 'API Key (AIza...)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              if (c.customApiStatus.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  c.customApiStatus,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: c.customApiOk ? const Color(0xFF4ADE80) : const Color(0xFFFBBF24),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: c.testingApi ? null : () => c.testYouTubeApiKey(_apiKeyCtrl.text),
-                      child: Text(c.testingApi ? 'Testing...' : 'Test Key'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: c.theme.primary),
-                      onPressed: () => c.saveYouTubeApiKey(_apiKeyCtrl.text),
-                      child: const Text('Save', style: TextStyle(color: Colors.white)),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton(
-                    onPressed: hasKey || _apiKeyCtrl.text.isNotEmpty
-                        ? () {
-                            _apiKeyCtrl.clear();
-                            c.clearYouTubeApiKey();
-                          }
-                        : null,
-                    child: const Text('Clear'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
       ],
     );
   }
@@ -2164,7 +2294,7 @@ class _MiniPlayer extends StatelessWidget {
               visualDensity: VisualDensity.compact,
               onPressed: c.togglePlayPause,
               icon: c.buffering
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                  ? const _MishraaLoader(size: 28)
                   : Icon(c.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 28),
             ),
             IconButton(
@@ -2174,8 +2304,8 @@ class _MiniPlayer extends StatelessWidget {
             ),
             IconButton(
               visualDensity: VisualDensity.compact,
-              onPressed: () => c.selectTab(2),
-              icon: const Icon(Icons.podcasts_rounded, color: Colors.white70, size: 21),
+              onPressed: () => _showQueueSheet(context, c),
+              icon: const Icon(Icons.queue_music_rounded, color: Colors.white70, size: 22),
             ),
           ],
         ),
@@ -2193,8 +2323,6 @@ class _NowPlayingSheet extends StatelessWidget {
     final t = c.currentTrack;
     if (t == null) return const SizedBox.shrink();
     final durMs = math.max(1000, c.duration.inMilliseconds);
-    final posMs = c.position.inMilliseconds.clamp(0, durMs);
-    final remaining = Duration(milliseconds: math.max(0, durMs - posMs));
     final size = MediaQuery.of(context).size;
     final artSize = math.min(size.width - 68, size.height * 0.37).clamp(220.0, 315.0);
 
@@ -2305,11 +2433,23 @@ class _NowPlayingSheet extends StatelessWidget {
                                 style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.3),
                               ),
                               const SizedBox(height: 3),
-                              Text(
-                                t.artist,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Colors.white70, fontSize: 15, fontWeight: FontWeight.w500),
+                              GestureDetector(
+                                onTap: () => _showArtistProfileSheet(context, c, t.artist),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        t.artist,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(color: Color(0xFF7DD3FC), fontSize: 15, fontWeight: FontWeight.w600),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    const Icon(Icons.chevron_right_rounded, color: Color(0xFF7DD3FC), size: 17),
+                                  ],
+                                ),
                               ),
                             ],
                           ),
@@ -2333,32 +2473,43 @@ class _NowPlayingSheet extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    // Thin crisp progress scrubber
-                    SliderTheme(
-                      data: SliderTheme.of(context).copyWith(
-                        trackHeight: 4,
-                        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                        overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
-                        activeTrackColor: Colors.white,
-                        inactiveTrackColor: Colors.white24,
-                        thumbColor: Colors.white,
-                      ),
-                      child: Slider(
-                        value: posMs.toDouble(),
-                        min: 0,
-                        max: durMs.toDouble(),
-                        onChanged: (v) => c.seekTo(Duration(milliseconds: v.round())),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(_fmt(c.position), style: const TextStyle(color: Colors.white60, fontSize: 11.5, fontWeight: FontWeight.w600)),
-                          Text('-${_fmt(remaining)}', style: const TextStyle(color: Colors.white60, fontSize: 11.5, fontWeight: FontWeight.w600)),
-                        ],
-                      ),
+                    // Smooth 60fps progress scrubber using ValueNotifier
+                    ValueListenableBuilder<Duration>(
+                      valueListenable: c.positionNotifier,
+                      builder: (_, livePos, _) {
+                        final livePosMs = livePos.inMilliseconds.clamp(0, durMs);
+                        final liveRemaining = Duration(milliseconds: math.max(0, durMs - livePosMs));
+                        return Column(
+                          children: [
+                            SliderTheme(
+                              data: SliderTheme.of(context).copyWith(
+                                trackHeight: 4,
+                                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                                overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                                activeTrackColor: Colors.white,
+                                inactiveTrackColor: Colors.white24,
+                                thumbColor: Colors.white,
+                              ),
+                              child: Slider(
+                                value: livePosMs.toDouble(),
+                                min: 0,
+                                max: durMs.toDouble(),
+                                onChanged: (v) => c.seekTo(Duration(milliseconds: v.round())),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(_fmt(livePos), style: const TextStyle(color: Colors.white60, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                                  Text('-${_fmt(liveRemaining)}', style: const TextStyle(color: Colors.white60, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                     const SizedBox(height: 18),
                     // Main transport controls (<< [glass ||] >>)
@@ -2375,7 +2526,7 @@ class _NowPlayingSheet extends StatelessWidget {
                           fillAlpha: 0.2,
                           onTap: c.togglePlayPause,
                           child: c.buffering
-                              ? const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.8))
+                              ? const _MishraaLoader(size: 54)
                               : Icon(c.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 42),
                         ),
                         IconButton(
@@ -2410,7 +2561,7 @@ class _NowPlayingSheet extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    // Bottom 3-icon toolbar: Lyrics / Mix Lab / Queue
+                    // Bottom toolbar: Lyrics / Spotify-style Smart Mix / Queue
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
@@ -2418,15 +2569,38 @@ class _NowPlayingSheet extends StatelessWidget {
                           icon: const Icon(Icons.chat_bubble_outline_rounded, color: Colors.white70, size: 24),
                           onPressed: () => _showLyricsSheet(context, c, t),
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.podcasts_rounded, color: Colors.white70, size: 25),
-                          onPressed: () {
-                            Navigator.pop(context);
-                            c.selectTab(2);
-                          },
+                        GestureDetector(
+                          onTap: c.toggleSmartMix,
+                          onLongPress: c.startSmartMixToNext,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(99),
+                              gradient: c.smartMixEnabled || c.autoMixRunning
+                                  ? const LinearGradient(colors: [Color(0xFF22E6C5), Color(0xFFA855F7)])
+                                  : null,
+                              color: c.smartMixEnabled || c.autoMixRunning ? null : Colors.white.withValues(alpha: 0.1),
+                              border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 16),
+                                const SizedBox(width: 6),
+                                Text(
+                                  c.autoMixRunning
+                                      ? 'Mixing...'
+                                      : c.smartMixEnabled
+                                          ? 'Mix ON'
+                                          : 'Mix',
+                                  style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.format_list_bulleted_rounded, color: Colors.white70, size: 26),
+                          icon: const Icon(Icons.queue_music_rounded, color: Colors.white70, size: 26),
                           onPressed: () => _showQueueSheet(context, c),
                         ),
                       ],
@@ -2453,8 +2627,7 @@ class _BottomNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = [
       (Icons.home_rounded, 'Home'),
-      (Icons.grid_view_rounded, 'Browse'),
-      (Icons.podcasts_rounded, 'Mix'),
+      (Icons.search_rounded, 'Search'),
       (Icons.library_music_rounded, 'Library'),
       (Icons.person_rounded, 'Profile'),
     ];

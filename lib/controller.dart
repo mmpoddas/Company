@@ -94,7 +94,21 @@ class MishraaController extends ChangeNotifier {
   String lyricsText = '';
   bool lyricsLoading = false;
 
-  // Dual-Deck DJ Mix Lab
+  // Smooth 60fps position updates without rebuilding whole app every frame
+  final ValueNotifier<Duration> positionNotifier = ValueNotifier(Duration.zero);
+  int _lastNotifyPosSec = -1;
+  bool smartMixEnabled = false;
+  bool _smartMixTriggeredForCurrent = false;
+  String? _prefetchedNextId;
+  bool _autoQueueBusy = false;
+  Timer? _searchDebounce;
+
+  // Artist Profile state
+  bool artistLoading = false;
+  String activeArtistName = '';
+  List<MishraaTrack> artistTracks = [];
+
+  // Dual-Deck DJ Mix Lab (powers Spotify-style Smart Auto-Mix!)
   MishraaTrack? deckATrack;
   MishraaTrack? deckBTrack;
   bool deckBPlaying = false;
@@ -180,8 +194,24 @@ class MishraaController extends ChangeNotifier {
     });
     mainPlayer.positionStream.listen((pos) {
       position = pos;
+      positionNotifier.value = pos;
       _pushMediaNotification();
-      notifyListeners();
+
+      // Spotify-style Smart Auto-Mix: smoothly crossfade 9s before track ends!
+      if (smartMixEnabled &&
+          isPlaying &&
+          !autoMixRunning &&
+          !_smartMixTriggeredForCurrent &&
+          duration.inSeconds > 25 &&
+          pos.inSeconds >= duration.inSeconds - 9) {
+        _smartMixTriggeredForCurrent = true;
+        unawaited(startSmartMixToNext());
+      }
+
+      if (pos.inSeconds != _lastNotifyPosSec) {
+        _lastNotifyPosSec = pos.inSeconds;
+        notifyListeners();
+      }
     });
     mainPlayer.durationStream.listen((dur) {
       if (dur != null) {
@@ -562,6 +592,22 @@ class MishraaController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void onSearchChanged(String raw) {
+    final q = raw.trim();
+    _searchDebounce?.cancel();
+    if (q.length < 2) {
+      if (q.isEmpty) {
+        searchQuery = '';
+        searchResults = [];
+        notifyListeners();
+      }
+      return;
+    }
+    _searchDebounce = Timer(const Duration(milliseconds: 320), () {
+      unawaited(runSearch(q));
+    });
+  }
+
   Future<void> runSearch(String query) async {
     final q = query.trim();
     if (q.isEmpty) return;
@@ -573,7 +619,9 @@ class MishraaController extends ChangeNotifier {
       for (final t in items) {
         _known[t.id] = t;
       }
-      searchResults = items;
+      if (searchQuery == q) {
+        searchResults = items;
+      }
     } catch (e) {
       showToastMsg('⚠ Search error: ${e.toString().replaceFirst('Exception: ', '')}');
     } finally {
@@ -582,8 +630,189 @@ class MishraaController extends ChangeNotifier {
     }
   }
 
-  // ---- Audio Playback (100% Native Spotify-Style Audio via NewPipeExtractor + LocalStreamProxy) ----
-  Future<void> playTrack(MishraaTrack track, {List<MishraaTrack>? newQueue}) async {
+  Future<void> openArtistProfile(String rawArtist) async {
+    final clean = rawArtist.replaceAll(RegExp(r'\s*-\s*Topic$', caseSensitive: false), '').trim();
+    if (clean.isEmpty) return;
+    activeArtistName = clean;
+    artistLoading = true;
+    artistTracks = [];
+    notifyListeners();
+    try {
+      final items = await ytService.searchSongs('$clean songs', limit: 20, apiKey: customApiKey);
+      for (final t in items) {
+        _known[t.id] = t;
+      }
+      artistTracks = items;
+    } catch (e) {
+      showToastMsg('⚠ Artist load error: ${e.toString().replaceFirst('Exception: ', '')}');
+    } finally {
+      artistLoading = false;
+      notifyListeners();
+    }
+  }
+
+  // ---- Queue Management & Smart Vibe Auto-Play ----
+  void addToQueue(MishraaTrack track) {
+    _known[track.id] = track;
+    if (!queue.any((t) => t.id == track.id)) {
+      queue = [...queue, track];
+      notifyListeners();
+    }
+    showToastMsg('Added to Queue: ${track.title}');
+    unawaited(_prefetchNextTrack());
+  }
+
+  void playNextInQueue(MishraaTrack track) {
+    _known[track.id] = track;
+    final list = List<MishraaTrack>.from(queue)..removeWhere((t) => t.id == track.id);
+    final idx = list.indexWhere((t) => t.id == currentTrack?.id);
+    list.insert(idx >= 0 ? idx + 1 : 0, track);
+    queue = list;
+    notifyListeners();
+    showToastMsg('Playing Next: ${track.title}');
+    unawaited(_prefetchNextTrack());
+  }
+
+  void removeFromQueue(String trackId) {
+    queue = queue.where((t) => t.id != trackId).toList();
+    notifyListeners();
+  }
+
+  Future<void> _autoExtendQueueForVibe(MishraaTrack seed) async {
+    if (_autoQueueBusy) return;
+    final idx = queue.indexWhere((t) => t.id == seed.id);
+    final remaining = idx >= 0 ? (queue.length - 1 - idx) : 0;
+    if (remaining >= 3) return;
+    _autoQueueBusy = true;
+    try {
+      final cleanArtist = seed.artist.replaceAll(RegExp(r'\s*-\s*Topic$', caseSensitive: false), '').trim();
+      final query = cleanArtist.isNotEmpty && cleanArtist.toLowerCase() != 'youtube music'
+          ? '$cleanArtist songs mix'
+          : '${seed.title} similar songs';
+      final related = await ytService.searchSongs(query, limit: 12, apiKey: customApiKey);
+      final existing = queue.map((t) => t.id).toSet();
+      final added = <MishraaTrack>[];
+      for (final t in related) {
+        if (existing.add(t.id) && t.id != seed.id) {
+          _known[t.id] = t;
+          added.add(t);
+        }
+      }
+      if (added.isNotEmpty) {
+        queue = [...queue, ...added];
+        notifyListeners();
+        unawaited(_prefetchNextTrack());
+      }
+    } catch (_) {
+    } finally {
+      _autoQueueBusy = false;
+    }
+  }
+
+  Future<void> _prefetchNextTrack() async {
+    if (queue.isEmpty || currentTrack == null) return;
+    final idx = queue.indexWhere((t) => t.id == currentTrack!.id);
+    final nextIdx = idx + 1;
+    if (nextIdx < 0 || nextIdx >= queue.length) return;
+    final next = queue[nextIdx];
+    if (next.id == _prefetchedNextId || next.source == 'local') return;
+    _prefetchedNextId = next.id;
+    try {
+      final offline = await _offlineFile(next.id);
+      if (await offline.exists()) return;
+      final stream = await ytService.resolveAudioStream(next.streamRef);
+      if (!stream.isHls) {
+        await streamProxy.registerStream(
+          key: next.id,
+          url: stream.url,
+          headers: stream.headers,
+          mimeType: stream.mimeType,
+          totalBytes: stream.totalBytes,
+        );
+      }
+    } catch (_) {
+      _prefetchedNextId = null;
+    }
+  }
+
+  void toggleSmartMix() {
+    smartMixEnabled = !smartMixEnabled;
+    notifyListeners();
+    if (smartMixEnabled) {
+      showToastMsg('Auto-Mix ON • Smooth Spotify transitions');
+      unawaited(_prefetchNextTrack());
+    } else {
+      showToastMsg('Auto-Mix OFF');
+    }
+  }
+
+  Future<void> startSmartMixToNext() async {
+    if (autoMixRunning || queue.length < 2) {
+      if (queue.length < 2 && currentTrack != null) {
+        await _autoExtendQueueForVibe(currentTrack!);
+      }
+      return;
+    }
+    final idx = queue.indexWhere((t) => t.id == currentTrack?.id);
+    final nextIdx = (idx + 1) % queue.length;
+    final next = queue[nextIdx];
+    if (next.id == currentTrack?.id) return;
+
+    autoMixRunning = true;
+    _autoMixTimer?.cancel();
+    notifyListeners();
+    showToastMsg('Mixing → ${next.title}');
+
+    try {
+      final offline = await _offlineFile(next.id);
+      if (await offline.exists() && await offline.length() > 10000) {
+        await deckBPlayer.setFilePath(offline.path);
+      } else {
+        final stream = await ytService.resolveAudioStream(next.streamRef);
+        if (stream.isHls) {
+          await deckBPlayer.setAudioSource(
+            AudioSource.uri(Uri.parse(stream.url), headers: stream.headers),
+          );
+        } else {
+          final proxyUrl = await streamProxy.registerStream(
+            key: '${next.id}_mix',
+            url: stream.url,
+            headers: stream.headers,
+            mimeType: stream.mimeType,
+            totalBytes: stream.totalBytes,
+          );
+          await deckBPlayer.setAudioSource(AudioSource.uri(Uri.parse(proxyUrl)));
+        }
+      }
+      await deckBPlayer.setVolume(0.0);
+      await deckBPlayer.play();
+
+      const totalSteps = 20;
+      var step = 0;
+      _autoMixTimer = Timer.periodic(const Duration(milliseconds: 220), (timer) async {
+        step++;
+        final t = (step / totalSteps).clamp(0.0, 1.0);
+        final angle = t * math.pi / 2.0;
+        mainPlayer.setVolume((math.cos(angle) * volume).clamp(0.0, 1.0));
+        deckBPlayer.setVolume((math.sin(angle) * volume).clamp(0.0, 1.0));
+        if (step >= totalSteps) {
+          timer.cancel();
+          final pos = deckBPlayer.position;
+          await deckBPlayer.stop();
+          await mainPlayer.setVolume(volume);
+          autoMixRunning = false;
+          await playTrack(next, startAt: pos);
+        }
+      });
+    } catch (_) {
+      autoMixRunning = false;
+      await mainPlayer.setVolume(volume);
+      await playNext();
+    }
+  }
+
+  // ---- Audio Playback (True Progressive Streaming via LocalStreamProxy — plays immediately!) ----
+  Future<void> playTrack(MishraaTrack track, {List<MishraaTrack>? newQueue, Duration? startAt}) async {
     _known[track.id] = track;
     if (newQueue != null && newQueue.isNotEmpty) queue = List.of(newQueue);
     if (queue.isEmpty) queue = [track];
@@ -593,8 +822,11 @@ class MishraaController extends ChangeNotifier {
     buffering = true;
     streamCacheProgress = null;
     officialEmbedActive = false;
+    _smartMixTriggeredForCurrent = false;
+    _lastNotifyPosSec = -1;
     lyricsText = '';
-    position = Duration.zero;
+    position = startAt ?? Duration.zero;
+    positionNotifier.value = position;
     duration = Duration(seconds: track.durationSec);
     recentTracks = [track, ...recentTracks.where((t) => t.id != track.id)].take(30).toList();
     _saveTracks('recent_tracks', recentTracks);
@@ -604,39 +836,40 @@ class MishraaController extends ChangeNotifier {
     try {
       final offline = await _offlineFile(track.id);
       if (await offline.exists() && await offline.length() > 10000) {
-        await mainPlayer.setFilePath(offline.path);
+        await mainPlayer.setFilePath(offline.path, initialPosition: startAt);
       } else if (track.source == 'local') {
-        await mainPlayer.setFilePath(track.streamRef);
+        await mainPlayer.setFilePath(track.streamRef, initialPosition: startAt);
       } else {
-        final tempFile = await _tempStreamFile(track.id);
-        if (await tempFile.exists() && await tempFile.length() > 50000) {
-          await mainPlayer.setFilePath(tempFile.path);
-        } else {
-          final stream = await ytService.resolveAudioStream(track.streamRef);
-          if (track.durationSec <= 0 && stream.durationSec > 0) {
-            duration = Duration(seconds: stream.durationSec);
+        final stream = await ytService.resolveAudioStream(track.streamRef);
+        if (track.durationSec <= 0 && stream.durationSec > 0) {
+          duration = Duration(seconds: stream.durationSec);
+        }
+        try {
+          if (stream.isHls) {
+            await mainPlayer.setAudioSource(
+              AudioSource.uri(Uri.parse(stream.url), headers: stream.headers),
+              initialPosition: startAt,
+            );
+          } else {
+            final proxyUrl = await streamProxy.registerStream(
+              key: track.id,
+              url: stream.url,
+              headers: stream.headers,
+              mimeType: stream.mimeType,
+              totalBytes: stream.totalBytes,
+            );
+            await mainPlayer.setAudioSource(
+              AudioSource.uri(Uri.parse(proxyUrl)),
+              initialPosition: startAt,
+            );
           }
-          try {
-            if (stream.isHls) {
-              await mainPlayer.setAudioSource(
-                AudioSource.uri(Uri.parse(stream.url), headers: stream.headers),
-              );
-            } else {
-              final proxyUrl = await streamProxy.registerStream(
-                key: track.id,
-                url: stream.url,
-                headers: stream.headers,
-                mimeType: stream.mimeType,
-                totalBytes: stream.totalBytes,
-              );
-              await mainPlayer.setAudioSource(AudioSource.uri(Uri.parse(proxyUrl)));
-            }
-          } catch (_) {
-            // Automatic fallback: buffer cleanly via Dart http.Client into temp cache and play locally
-            if (currentTrack?.id != track.id) return;
+        } catch (_) {
+          // Only fall back to temp cache if progressive streaming fails
+          if (currentTrack?.id != track.id) return;
+          final tempFile = await _tempStreamFile(track.id);
+          if (!(await tempFile.exists() && await tempFile.length() > 50000)) {
             streamCacheProgress = 0.05;
             notifyListeners();
-            showToastMsg('Buffering audio stream...');
             await ytService.downloadAudioFile(
               videoId: track.streamRef,
               destination: tempFile,
@@ -647,16 +880,19 @@ class MishraaController extends ChangeNotifier {
                 }
               },
             );
-            if (currentTrack?.id != track.id) return;
-            streamCacheProgress = null;
-            await mainPlayer.setFilePath(tempFile.path);
           }
+          if (currentTrack?.id != track.id) return;
+          streamCacheProgress = null;
+          await mainPlayer.setFilePath(tempFile.path, initialPosition: startAt);
         }
       }
       await mainPlayer.setSpeed(speed);
       _applyVolumes();
       await mainPlayer.play();
       _pushMediaNotification(force: true);
+      // Background vibe auto-queue & next-track prefetch (zero UI lag!)
+      unawaited(_autoExtendQueueForVibe(track));
+      unawaited(_prefetchNextTrack());
     } catch (e) {
       buffering = false;
       isPlaying = false;
@@ -1144,11 +1380,35 @@ class MishraaController extends ChangeNotifier {
     if (!launched) showToastMsg('Enable "Install unknown apps" first.');
   }
 
+  Future<void> signInWithGoogle() async {
+    authBusy = true;
+    authMessage = '';
+    notifyListeners();
+    try {
+      await connectYouTubeAccount();
+      if (ytSyncOk && ytSyncedEmail.isNotEmpty) {
+        guestMode = false;
+        _prefs.setBool('guest_mode', false);
+        showAuthScreen = false;
+        showToastMsg('Welcome, ${ytSyncedName.isNotEmpty ? ytSyncedName : ytSyncedEmail}! 🎵');
+      } else if (ytSyncStatus.isNotEmpty) {
+        authMessage = ytSyncStatus;
+      }
+    } catch (e) {
+      authMessage = e.toString().replaceFirst('Exception: ', '');
+    } finally {
+      authBusy = false;
+      notifyListeners();
+    }
+  }
+
   @override
   void dispose() {
     _toastTimer?.cancel();
     _sleepTimer?.cancel();
     _autoMixTimer?.cancel();
+    _searchDebounce?.cancel();
+    positionNotifier.dispose();
     unawaited(_mediaChannel.invokeMethod('dismiss').catchError((_) => null));
     unawaited(streamProxy.dispose());
     mainPlayer.dispose();

@@ -5,8 +5,8 @@ import 'package:mishraa/services/youtube_service.dart';
 void main() {
   test('Mishraa constants match package and semver', () {
     expect(AppConstants.packageName, 'com.mishraa.app');
-    expect(AppConstants.versionName, '2.5.0');
-    expect(AppConstants.versionCode, 20500);
+    expect(AppConstants.versionName, '3.0.0');
+    expect(AppConstants.versionCode, 30000);
     expect(AppConstants.googleWebClientId, endsWith('.apps.googleusercontent.com'));
   });
 
