@@ -40,6 +40,10 @@
 -dontwarn org.openjsse.**
 -dontwarn org.slf4j.**
 -dontwarn sun.misc.**
+# Optional Google Play Core classes referenced by Flutter's deferred components loader
+-dontwarn com.google.android.play.core.splitcompat.**
+-dontwarn com.google.android.play.core.splitinstall.**
+-dontwarn com.google.android.play.core.tasks.**
 
 # Keep attributes needed for reflection, annotations, and Kotlin metadata
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,Exceptions
