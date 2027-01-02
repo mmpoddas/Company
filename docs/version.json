@@ -1,7 +1,8 @@
 {
-  "versionCode": 30100,
-  "versionName": "3.1.0",
-  "apkUrl": "https://github.com/mmpoddas/Company/releases/download/v3.1.0/mishraa-v3.1.0.apk",
-  "publishedAt": "2027-01-01",
-  "notes": "Mishraa v3.1.0: Real Firebase accounts created on Google Sign-In, mandatory Google Account link gate after normal Email/Password sign-up (bypassed when signing up with Google), blocks ONLY suspended YouTube accounts, and strict per-user data isolation with clean Sign Out!"
+  "versionCode": 30200,
+  "versionName": "3.2.0",
+  "apkUrl": "https://github.com/mmpoddas/Company/releases/download/v3.2.0/mishraa-v3.2.0.apk",
+  "arm32ApkUrl": "https://github.com/mmpoddas/Company/releases/download/v3.2.0/mishraa-v3.2.0_armeabi-v7a.apk",
+  "publishedAt": "2027-01-02",
+  "notes": "Mishraa v3.2.0: Compact Split-ABI APK (reduced from 64.2 MB using arm64-v8a split + R8/shrinkResources + Dart obfuscation + removed unused webview_flutter & Audius). All v3.1.0 features intact!"
 }

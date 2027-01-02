@@ -1,7 +1,7 @@
 name: mishraa
 description: "Mishraa — Flutter/Dart Music Streaming, Offline Vault & Smart Mix App"
 publish_to: 'none'
-version: 3.1.0+30100
+version: 3.2.0+30200
 
 environment:
   sdk: ^3.14.0
@@ -16,7 +16,6 @@ dependencies:
   http: ^1.7.0
   shared_preferences: ^2.5.6
   path_provider: ^2.1.7
-  webview_flutter: ^4.14.1
   google_sign_in: ^7.2.0
   lottie: ^3.3.1
 

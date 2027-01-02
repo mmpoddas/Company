@@ -34,6 +34,12 @@ class UpdaterService {
   Future<UpdateInfo?> checkForUpdate() async {
     final candidates = <UpdateInfo>[];
 
+    String primaryAbi = '';
+    try {
+      primaryAbi = (await _channel.invokeMethod<String>('getPrimaryAbi'))?.toLowerCase() ?? '';
+    } catch (_) {}
+    final wantsArm32 = primaryAbi.contains('armeabi') && !primaryAbi.contains('arm64');
+
     // 1. GitHub Releases API
     try {
       final resp = await http.get(
@@ -44,14 +50,24 @@ class UpdaterService {
         final obj = jsonDecode(resp.body) as Map<String, dynamic>;
         final tag = _norm((obj['tag_name'] ?? '').toString());
         final assets = (obj['assets'] as List?) ?? const [];
-        var apkUrl = '';
+        String apkUrl = '';
+        String fallbackUrl = '';
         for (final a in assets) {
-          final name = (a['name'] ?? '').toString();
-          if (name.toLowerCase().endsWith('.apk')) {
-            apkUrl = (a['browser_download_url'] ?? '').toString();
+          final name = (a['name'] ?? '').toString().toLowerCase();
+          if (!name.endsWith('.apk')) continue;
+          final url = (a['browser_download_url'] ?? '').toString();
+          if (fallbackUrl.isEmpty) fallbackUrl = url;
+          final isArm32Asset = name.contains('armeabi') || name.contains('arm32');
+          if (wantsArm32 && isArm32Asset) {
+            apkUrl = url;
+            break;
+          }
+          if (!wantsArm32 && !isArm32Asset) {
+            apkUrl = url;
             break;
           }
         }
+        if (apkUrl.isEmpty) apkUrl = fallbackUrl;
         if (tag.isNotEmpty && apkUrl.isNotEmpty) {
           candidates.add(UpdateInfo(
             versionCode: _toCode(tag),

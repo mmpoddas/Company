@@ -122,18 +122,21 @@
           <span>com.mishraa.app • Flutter / Dart Edition</span>
         </div>
       </div>
-      <div class="pill" id="ver-pill">● v3.1.0 Latest</div>
+      <div class="pill" id="ver-pill">● v3.2.0 Latest</div>
     </header>
 
     <section class="hero">
       <div>
         <h2>සින්දු අහන්න, Mix කරන්න,<br /><span class="grad">Offline Save</span> කරන්න.</h2>
         <p>
-          <strong>Mishraa v3.1.0 (Google + Firebase Accounts &amp; Per-User Privacy!)</strong> — Real Firebase accounts on <strong>Google Sign-In</strong>, mandatory Google link after Email/Password sign-up, blocks <strong>suspended YouTube accounts</strong>, strict per-user data isolation, Lottie loader, progressive streaming &amp; Spotify-style inline <strong>Mix</strong>!
+          <strong>Mishraa v3.2.0 (Compact Split-ABI Build!)</strong> — Same full features as v3.1.0 in a dramatically smaller APK (<code>arm64-v8a</code> split + R8 shrinking + Dart obfuscation + unused <code>webview_flutter</code> removed). Real Firebase Google accounts, mandatory Google link gate, suspended YT block, per-user privacy, Lottie loader, progressive streaming &amp; Spotify-style inline <strong>Mix</strong>!
         </p>
         <div class="cta-row">
-          <a id="dl-btn" class="btn btn-primary" href="https://github.com/mmpoddas/Company/releases/download/v3.1.0/mishraa-v3.1.0.apk">
-            ⬇ Download APK (v3.1.0)
+          <a id="dl-btn" class="btn btn-primary" href="https://github.com/mmpoddas/Company/releases/download/v3.2.0/mishraa-v3.2.0.apk">
+            ⬇ Download APK (v3.2.0 • 64-bit)
+          </a>
+          <a id="dl-arm32-btn" class="btn" href="https://github.com/mmpoddas/Company/releases/download/v3.2.0/mishraa-v3.2.0_armeabi-v7a.apk">
+            32-bit (Old Phones)
           </a>
           <a class="btn" href="https://github.com/mmpoddas/Company/releases" target="_blank" rel="noopener">
             All Releases
@@ -179,7 +182,7 @@
 
     <section class="steps">
       <h3>📲 Android Phone එකේ Install කරගන්න විදිය</h3>
-      <div class="step"><span class="num">1</span><span>උඩ <strong>Download APK</strong> button එක click කරලා <code>mishraa-v3.1.0.apk</code> download කරගන්න.</span></div>
+      <div class="step"><span class="num">1</span><span>උඩ <strong>Download APK</strong> button එක click කරලා <code>mishraa-v3.2.0.apk</code> (modern phones / 64-bit) download කරගන්න.</span></div>
       <div class="step"><span class="num">2</span><span>Downloaded file එක open කරලා <strong>Install unknown apps → Allow</strong> දෙන්න.</span></div>
       <div class="step"><span class="num">3</span><span><strong>Mishraa</strong> open කරලා <strong>Continue with Google</strong> click කරන්න (Email/Password signup වුණොත් Google account එක link කරලා Home එකට යන්න).</span></div>
       <div class="step"><span class="num">4</span><span>මීට පස්සේ අලුත් version එකක් ආවම app එක ඇතුලෙම <strong>Update Now</strong> click කළාම auto download & install වෙයි!</span></div>
@@ -200,7 +203,9 @@
         document.getElementById('ver-pill').textContent = `● v${v.versionName} Latest`;
         const btn = document.getElementById('dl-btn');
         btn.href = v.apkUrl;
-        btn.textContent = `⬇ Download APK (v${v.versionName})`;
+        btn.textContent = `⬇ Download APK (v${v.versionName} • 64-bit)`;
+        const btn32 = document.getElementById('dl-arm32-btn');
+        if (btn32 && v.arm32ApkUrl) btn32.href = v.arm32ApkUrl;
         document.getElementById('ver-meta').textContent = `Build ${v.versionCode} • Released ${v.publishedAt || 'Today'} • Android 7.0+ (com.mishraa.app)`;
       })
       .catch(() => {});

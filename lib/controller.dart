@@ -10,7 +10,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
-import 'services/audius_service.dart';
 import 'services/firebase_service.dart';
 import 'services/google_youtube_service.dart';
 import 'services/local_stream_proxy.dart';
@@ -27,7 +26,6 @@ class MishraaController extends ChangeNotifier {
   static const MethodChannel _mediaChannel = MethodChannel('com.mishraa.app/media');
 
   final MishraaYouTubeService ytService = MishraaYouTubeService();
-  final AudiusService audius = AudiusService();
   final GoogleYouTubeService googleYt = GoogleYouTubeService();
   final FirebaseService firebase = FirebaseService();
   final UpdaterService updater = UpdaterService();
@@ -56,10 +54,9 @@ class MishraaController extends ChangeNotifier {
   String selectedCategory = 'All';
   bool loadingHome = false;
   List<MishraaTrack> discoverTracks = [];
-  List<MishraaTrack> audiusTracks = [];
   bool searching = false;
   String searchQuery = '';
-  String searchSource = 'all'; // 'all', 'audius', 'yt'
+  String searchSource = 'yt';
   List<MishraaTrack> searchResults = [];
 
   // Library & Offline Downloads
@@ -1344,25 +1341,14 @@ class MishraaController extends ChangeNotifier {
     notifyListeners();
     try {
       final dest = await _offlineFile(track.id);
-      if (track.source == 'audius') {
-        await audius.downloadMp3(
-          trackId: track.streamRef,
-          destination: dest,
-          onProgress: (p) {
-            downloadProgress = {...downloadProgress, track.id: p};
-            notifyListeners();
-          },
-        );
-      } else {
-        await ytService.downloadAudioFile(
-          videoId: track.streamRef,
-          destination: dest,
-          onProgress: (p) {
-            downloadProgress = {...downloadProgress, track.id: p};
-            notifyListeners();
-          },
-        );
-      }
+      await ytService.downloadAudioFile(
+        videoId: track.streamRef,
+        destination: dest,
+        onProgress: (p) {
+          downloadProgress = {...downloadProgress, track.id: p};
+          notifyListeners();
+        },
+      );
       downloadProgress = Map.of(downloadProgress)..remove(track.id);
       await _refreshOfflineCache();
       showToastMsg('⬇ Saved offline: ${track.title}');
